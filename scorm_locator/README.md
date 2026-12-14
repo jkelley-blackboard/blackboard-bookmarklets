@@ -2,6 +2,8 @@
 
 Finds every SCORM item in a Blackboard LMS Ultra course and gives an administrator a clickable link to the Content Collection folder that holds each package's unpacked files. Blackboard LMS unpacks every uploaded SCORM package into the course's hidden `internal` content area, so from that folder the package can be downloaded again when the original `.zip` is lost, or checked to confirm which version a course is running.
 
+![SCORM Package Locator panel listing a course's SCORM items, each with Package folder, imsmanifest.xml, Preview and Download zip links](screenshot.png)
+
 ---
 
 ## Features
@@ -55,7 +57,8 @@ Finds every SCORM item in a Blackboard LMS Ultra course and gives an administrat
 scorm_locator/
 ├── scorm_locator_bookmarklet.js          # Readable annotated source
 ├── scorm_locator_bookmarklet.min.bk.js   # Minified bookmarklet
-└── README.md                             # This file
+├── README.md                             # This file
+└── screenshot.png                        # Panel screenshot used in this README
 ```
 
 ---
