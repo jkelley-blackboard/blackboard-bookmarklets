@@ -160,6 +160,21 @@
         })
         .then(text => {
           contentEl.innerHTML = marked.parse(text);
+          // Relative paths in a README point into its own folder, not this docs page:
+          // images load from raw.githubusercontent, links open the file on GitHub.
+          const dir     = cleanPath(folder);
+          const rawBase = `https://raw.githubusercontent.com/${repoUser}/${repoName}/${branch}/${dir}/`;
+          const webBase = `https://github.com/${repoUser}/${repoName}/blob/${branch}/${dir}/`;
+          const isRelative = v => v && !/^([a-z][a-z0-9+.-]*:|\/\/|#|\/)/i.test(v);
+          contentEl.querySelectorAll("img[src]").forEach(img => {
+            const src = img.getAttribute("src");
+            if (isRelative(src)) img.src = new URL(src, rawBase).href;
+          });
+          contentEl.querySelectorAll("a[href]").forEach(a => {
+            const href = a.getAttribute("href");
+            if (isRelative(href)) a.href = new URL(href, webBase).href;
+            if (!href.startsWith("#")) { a.target = "_blank"; a.rel = "noopener"; }
+          });
         })
         .catch(() => {
           contentEl.innerHTML = "<p><em>No README found for this bookmarklet.</em></p>";
