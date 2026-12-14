@@ -280,35 +280,50 @@ h2 { font-family: var(--font-display); font-size: 2rem; font-weight: 400; color:
 .bm-card-desc { font-size: 0.82rem; color: var(--text-mid); line-height: 1.45; flex: 1; }
 .bm-card-meta { font-size: 0.7rem; color: var(--text-muted); margin: -0.1rem 0 0; }
 .bm-card-footer {
-  display: flex; align-items: center; gap: 0.4rem;
+  display: flex; flex-direction: column; gap: 0.45rem;
   padding-top: 0.6rem; border-top: 1px solid var(--surface3); margin-top: auto;
 }
+.bm-card-actions { display: flex; gap: 0.4rem; }
+
+/* Title doubles as the card's permalink (#<folder>) */
+.bm-card-title a { color: inherit; text-decoration: none; }
+.bm-card-title a::after { content: ' #'; color: var(--bb-teal); opacity: 0; transition: opacity var(--transition); }
+.bm-card-title a:hover::after, .bm-card-title a:focus-visible::after { opacity: 1; }
+.bm-card { scroll-margin-top: 88px; }
+.bm-card--target { box-shadow: inset 0 0 0 3px var(--bb-teal); background: #f1faf7; }
 
 /* ── Drag button ──────────────────────────────────────────────────────────── */
+/* Grip and caption are pseudo-elements so they stay out of the bookmark's name */
 .bookmarklet {
-  flex: 1; min-width: 0;
-  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 0.6em; align-items: center;
   background: var(--bb-green); color: var(--bb-cream);
-  font-family: var(--font); font-size: 0.78rem; font-weight: 500;
-  padding: 0.45em 0.75em; border-radius: var(--radius-sm);
+  font-family: var(--font); font-size: 0.8rem; font-weight: 600; line-height: 1.25;
+  padding: 0.5em 0.8em; border-radius: var(--radius-sm);
+  border: 1px dashed rgba(249,247,246,0.45);
   text-decoration: none; cursor: grab;
-  transition: background var(--transition), transform var(--transition);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  transition: background var(--transition), transform var(--transition), border-color var(--transition);
 }
-.bookmarklet::before { content: '⇥'; font-size: 0.8em; opacity: 0.65; flex-shrink: 0; }
+.bookmarklet::before { content: '⠿'; grid-row: 1 / span 2; font-size: 1.25em; opacity: 0.75; }
+.bookmarklet::after {
+  content: '↑ drag to bookmarks bar'; grid-column: 2;
+  font-size: 0.68rem; font-weight: 400; opacity: 0.75; letter-spacing: 0.02em;
+}
+.bm-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bookmarklet:hover {
   background: var(--bb-dark); transform: translateY(-1px);
-  text-decoration: none; color: var(--bb-cream);
+  border-color: var(--bb-teal); text-decoration: none; color: var(--bb-cream);
 }
 .bookmarklet:active { cursor: grabbing; transform: scale(0.97); }
 
-/* ── Icon buttons (copy + readme) ─────────────────────────────────────────── */
+/* ── Labeled buttons (copy + readme) ──────────────────────────────────────── */
 .icon-btn {
-  display: inline-flex; align-items: center; justify-content: center;
-  width: 30px; height: 30px; flex-shrink: 0;
+  flex: 1;
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem;
+  height: 30px; padding: 0 0.6rem;
   border-radius: var(--radius-sm);
   background: var(--surface); border: 1px solid var(--base-300);
-  color: var(--text-mid); cursor: pointer; padding: 0;
+  font-family: var(--font); font-size: 0.75rem; font-weight: 500;
+  color: var(--text-mid); cursor: pointer;
   transition: background var(--transition), color var(--transition), border-color var(--transition);
 }
 .icon-btn:hover {
@@ -334,7 +349,7 @@ h2 { font-family: var(--font-display); font-size: 2rem; font-weight: 400; color:
   box-shadow: var(--shadow-lg);
   opacity: 0; pointer-events: none;
   transition: opacity 0.2s ease, transform 0.2s ease;
-  z-index: 9999; white-space: nowrap;
+  z-index: 9999; max-width: calc(100vw - 2rem); text-align: center;
 }
 #copyToast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 

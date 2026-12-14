@@ -62,11 +62,11 @@
       </section>
 
       <section class="info-panel">
-        <p>A collection of lightweight tools for <strong>Blackboard LMS administrators and support teams</strong>. Each bookmarklet runs directly in your browser on the relevant Blackboard page — no installation, no extensions, no special permissions required.</p>
+        <p>A collection of lightweight tools for <strong>Blackboard LMS administrators and support teams</strong>. Each bookmarklet runs directly in your browser on the relevant Blackboard page: no installation, no extensions, no special permissions required.</p>
         <p>The tools cover common admin workflows: inspecting and comparing system roles and entitlements, pulling additional detail on users and courses, exporting institutional hierarchy data, and surfacing Analytics IDs for Ultra pages.</p>
         <div class="info-rules">
-          <div class="info-rule"><span class="info-rule-label">Install</span> Drag a bookmarklet button to your browser's bookmarks bar. If dragging doesn't work, right-click and choose <em>Bookmark This Link</em>, or use the <strong>Copy</strong> button to save the code manually.</div>
-          <div class="info-rule"><span class="info-rule-label">Note</span> Bookmarklets execute JavaScript directly and rely on Blackboard's page structure — they may break after updates. Only use from trusted sources and verify in a test environment before production use.</div>
+          <div class="info-rule"><span class="info-rule-label">Install</span> Drag a green <strong>⠿</strong> button to your browser's bookmarks bar (press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd> to show the bar), then click the bookmark while you're on the Blackboard page the tool is for. If dragging doesn't work, right-click the button and choose <em>Bookmark This Link</em>, or use <strong>Copy code</strong> and paste it as a new bookmark's URL. Open <strong>README</strong> on any card for which page to use and what the tool does.</div>
+          <div class="info-rule"><span class="info-rule-label">Note</span> Bookmarklets execute JavaScript directly and rely on Blackboard's page structure, so they may break after updates. Only use from trusted sources and verify in a test environment before production use.</div>
         </div>
       </section>
 
@@ -78,7 +78,7 @@
   </div>
 
   <footer>
-    <p>Provided by Jeff Kelley. Not an official Blackboard product — not supported or warranted by Blackboard.</p>
+    <p>Provided by Jeff Kelley. Not an official Blackboard product; not supported or warranted by Blackboard.</p>
     <p>This software is provided as-is, without warranty or support of any kind. Blackboard retains all rights. Use at your own risk.</p>
   </footer>
 
@@ -119,11 +119,26 @@
     }
 
     // ── Toast ─────────────────────────────────────────────────────────────────
-    function showToast() {
+    let toastTimer;
+    function showToast(message = "Copied to clipboard!", ms = 2200) {
       const toast = document.getElementById("copyToast");
+      toast.textContent = message;
       toast.classList.add("show");
-      setTimeout(() => toast.classList.remove("show"), 2200);
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove("show"), ms);
     }
+
+    // ── Card anchors (#<folder>) ──────────────────────────────────────────────
+    // Cards load asynchronously, so the hash is re-checked as each one arrives.
+    function highlightTarget() {
+      document.querySelectorAll(".bm-card--target").forEach(c => c.classList.remove("bm-card--target"));
+      const id = decodeURIComponent(location.hash.slice(1));
+      const card = id && document.getElementById(id);
+      if (!card || !card.classList.contains("bm-card")) return;
+      card.classList.add("bm-card--target");
+      card.scrollIntoView({ block: "start" });
+    }
+    window.addEventListener("hashchange", highlightTarget);
 
     // ── README modal ──────────────────────────────────────────────────────────
     function showReadme(folder, label) {
@@ -131,7 +146,7 @@
       const titleEl   = document.getElementById("readmeModalTitle");
       const contentEl = document.getElementById("readmeContent");
 
-      titleEl.textContent  = label + " — README";
+      titleEl.textContent  = label + ": README";
       contentEl.innerHTML  = '<div class="readme-loading"><div class="spinner"></div><span>Loading…</span></div>';
       document.getElementById("readmeModal").classList.add("open");
 
@@ -238,13 +253,19 @@
                   : `javascript:${encodeURIComponent(trimmed)}`;
 
                 // Build real card
+                const folder   = bm.path.split("/")[0];
                 const card     = document.createElement("div");
                 card.className = "bm-card";
+                card.id        = folder;
 
-                // Card title
+                // Card title, linked to the card's own anchor
                 const title    = document.createElement("h3");
                 title.className = "bm-card-title";
-                title.textContent = bm.label;
+                const anchor   = document.createElement("a");
+                anchor.href    = `#${folder}`;
+                anchor.title   = "Link to this bookmarklet";
+                anchor.textContent = bm.label;
+                title.appendChild(anchor);
                 card.appendChild(title);
 
                 // Description
@@ -269,18 +290,30 @@
                 // Drag-to-bookmarks link
                 const link     = document.createElement("a");
                 link.className = "bookmarklet";
-                link.textContent = bm.label;
-                link.title     = "Drag to bookmarks bar";
+                const name     = document.createElement("span");
+                name.className = "bm-name";
+                name.textContent = bm.label;
+                link.appendChild(name);
+                link.title     = "Drag me to your bookmarks bar";
                 link.href      = href;
                 link.setAttribute("draggable", "true");
+                // Clicking here would only run the tool on this docs page: explain instead.
+                link.addEventListener("click", e => {
+                  e.preventDefault();
+                  showToast("Drag this button to your bookmarks bar, then click the bookmark on a Blackboard page.", 4500);
+                });
                 footer.appendChild(link);
+
+                const actions  = document.createElement("div");
+                actions.className = "bm-card-actions";
+                footer.appendChild(actions);
 
                 // Copy button
                 const copyBtn  = document.createElement("button");
                 copyBtn.className = "icon-btn copy-btn";
                 copyBtn.title  = "Copy bookmarklet code";
                 copyBtn.setAttribute("aria-label", `Copy "${bm.label}" bookmarklet code`);
-                copyBtn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`;
+                copyBtn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>Copy code`;
                 copyBtn.onclick = () => {
                   navigator.clipboard.writeText(href).then(() => {
                     copyBtn.classList.add("copied");
@@ -295,24 +328,22 @@
                     showToast();
                   });
                 };
-                footer.appendChild(copyBtn);
+                actions.appendChild(copyBtn);
 
                 // README button
                 const readmeBtn = document.createElement("button");
                 readmeBtn.className = "icon-btn readme-btn";
                 readmeBtn.title = "View README";
                 readmeBtn.setAttribute("aria-label", `View README for ${bm.label}`);
-                readmeBtn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>`;
-                readmeBtn.onclick = () => {
-                  const folder = bm.path.split("/")[0];
-                  showReadme(folder, bm.label);
-                };
-                footer.appendChild(readmeBtn);
+                readmeBtn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>README`;
+                readmeBtn.onclick = () => showReadme(folder, bm.label);
+                actions.appendChild(readmeBtn);
 
                 card.appendChild(footer);
 
                 // Swap skeleton for real card
                 grid.replaceChild(card, skeleton);
+                if (location.hash === `#${folder}`) highlightTarget();
               })
               .catch(err => {
                 console.error("Error loading bookmarklet:", bm.label, err);
