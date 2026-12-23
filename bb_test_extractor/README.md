@@ -32,7 +32,7 @@ Lists the tests in a Blackboard LMS Ultra course and downloads two files for eac
 2. Open the Ultra course.
 3. Click the bookmarklet. The panel lists the course's tests.
 4. Select the tests you want and click **Extract selected**.
-5. When a test is ready, click **Results (CSV)** or **Analysis (JSON)** under its name, or click **Download all**.
+5. When a test is ready, click **Results (CSV)** or **Analysis (JSON)** under its name, or click **Download all CSV** or **Download all JSON** to get that file for every test that's ready.
 
 ### Results file (CSV)
 
@@ -64,6 +64,7 @@ A statistic of `null` means Blackboard couldn't calculate it, for example becaus
 
 The bookmarklet collects the same information you can get in Blackboard one test at a time:
 
+- [Download assessment results](https://help.anthology.com/blackboard/instructor/en/assessments/questions/question-analysis.html#download-assessment-results): the download options and what the results file includes. The bookmarklet uses the "by question and student" format with all attempts.
 - [Download Grades from Gradebook](https://help.anthology.com/blackboard/instructor/en/grading/work-offline-with-grade-data/download-grades-from-gradebook.html): see "Download results for a single item" for the results file.
 - [Question Analysis](https://help.anthology.com/blackboard/instructor/en/assessments/questions/question-analysis.html): how to run a report and what the statistics mean.
 

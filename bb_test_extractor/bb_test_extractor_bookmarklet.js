@@ -221,8 +221,9 @@
 
   const extractBtn = addBtn(document, btnRow, 'Extract selected (0)', extract, 'btxExtract');
   const stopBtn = addBtn(document, btnRow, 'Stop', () => { stopRequested = true; stopBtn.disabled = true; }, 'btxStop');
-  const allBtn = addBtn(document, btnRow, 'Download all', downloadAll, 'btxAll');
-  [stopBtn, allBtn].forEach(b => b.classList.add('cmp-btn-outline'));
+  const allCsvBtn = addBtn(document, btnRow, 'Download all CSV', () => downloadAll('csv'), 'btxAllCsv');
+  const allJsonBtn = addBtn(document, btnRow, 'Download all JSON', () => downloadAll('json'), 'btxAllJson');
+  [stopBtn, allCsvBtn, allJsonBtn].forEach(b => b.classList.add('cmp-btn-outline'));
 
   const say = (text, color) => {
     summary.textContent = text;
@@ -233,14 +234,16 @@
 
   function render() {
     const n = tests.filter(t => t.checked).length;
-    const files = tests.reduce((sum, t) => sum + (t.csv ? 1 : 0) + (t.json ? 1 : 0), 0);
     extractBtn.textContent = `Extract selected (${n})`;
     extractBtn.disabled = busy || !n;
     extractBtn.hidden = !tests.length;
     stopBtn.hidden = !busy;
-    allBtn.hidden = files < 2;
-    allBtn.disabled = busy;
-    allBtn.textContent = `Download all (${files} files)`;
+    [[allCsvBtn, 'csv'], [allJsonBtn, 'json']].forEach(([btn, kind]) => {
+      const files = tests.filter(t => t[kind]).length;
+      btn.hidden = !files;
+      btn.disabled = busy;
+      btn.textContent = `Download all ${kind.toUpperCase()} (${files})`;
+    });
     const off = busy ? ' disabled' : '';
     list.innerHTML = !tests.length ? '' : `<div style="margin:12px 0 4px"><label><input type="checkbox" data-all="1"${n === tests.length ? ' checked' : ''}${off}>Select all</label></div>`
       + tests.map((t, i) => `<div class="cmp-card" style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" id="btxT${i}" data-test="${i}"${t.checked ? ' checked' : ''}${off} style="margin-top:2px;flex-shrink:0"><div style="flex:1;min-width:0;word-break:break-word"><label for="btxT${i}"><b>${esc(t.name)}</b></label> <span class="cmp-muted cmp-mono">${esc(t.id)}</span><div class="cmp-muted">${esc(t.meta)}</div>${t.note ? `<div style="font-size:13px;margin-top:4px;color:var(--bbp-${t.color || 'text'})">${esc(t.note)}</div>` : ''}${t.csv || t.json ? `<div style="display:flex;gap:8px;margin-top:6px">${t.csv ? `<button class="cmp-btn cmp-btn-outline cmp-btn-sm" data-get="csv" data-i="${i}">Results (CSV)</button>` : ''}${t.json ? `<button class="cmp-btn cmp-btn-outline cmp-btn-sm" data-get="json" data-i="${i}">Analysis (JSON)</button>` : ''}</div>` : ''}</div></div>`).join('');
@@ -265,11 +268,10 @@
   }
 
   // Browsers drop downloads that start at the same moment, so space them out
-  async function downloadAll() {
-    for (const t of tests) {
-      for (const kind of ['csv', 'json']) {
-        if (t[kind]) { save(t, kind); await sleep(300); }
-      }
+  async function downloadAll(kind) {
+    for (const t of tests.filter(x => x[kind])) {
+      save(t, kind);
+      await sleep(300);
     }
   }
 
