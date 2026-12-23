@@ -1,6 +1,8 @@
 # Test Extractor
 
-Lists the tests in a Blackboard LMS Ultra course and downloads two files for each one you select: the question-level results as a CSV file, and Blackboard's question analysis as a JSON file. It is useful for reviewing how questions performed, or for taking test data into a spreadsheet or another tool without exporting each test by hand.
+Lists the tests in a Blackboard LMS Ultra course and downloads two files for each one you select: the question-level results as a CSV file, and Blackboard's question analysis as a JSON file. It is useful for reviewing how questions performed, or for taking test data into a spreadsheet or another tool.
+
+This is a bulk version of two built-in Blackboard features, [Download assessment results](https://help.anthology.com/blackboard/instructor/en/assessments/questions/question-analysis.html#download-assessment-results) and [Question Analysis](https://help.anthology.com/blackboard/instructor/en/assessments/questions/question-analysis.html), which work on one test at a time.
 
 > **These files contain student data.** The results include student names, usernames, answers and scores. Store and share them according to your institution's policy.
 
