@@ -52,7 +52,7 @@ Contributions are welcome — new bookmarklets, bug fixes, or improvements to ex
 
 1. Fork the repository and create a new branch.
 2. Create a folder for your tool following the structure above.
-3. Write your bookmarklet as readable source, then produce a minified version prefixed with `javascript:`.
+3. Write your bookmarklet as readable source. You create the minified version in step 6.
 4. Add a `README.md` in the folder describing what the tool does, which Blackboard page to run it on, and any known limitations.
 5. Add an entry to **`docs/bookmarklets.json`**:
 
@@ -68,7 +68,8 @@ Contributions are welcome — new bookmarklets, bug fixes, or improvements to ex
 
    If the tool changes or deletes data, or sets up a deletion, also add a `"warning"` that says what is lost and whether it can be undone. It appears on the tool's card with a ⚠ icon.
 
-6. Submit a pull request with a description of the change.
+6. Run `npm ci` once, then `npm run build` to create the minified file and `npm test` to check it. GitHub runs the same check on every push and pull request.
+7. Submit a pull request with a description of the change.
 
 ### Bug fixes & improvements
 

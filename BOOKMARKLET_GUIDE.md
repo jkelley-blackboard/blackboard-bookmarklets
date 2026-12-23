@@ -14,8 +14,9 @@
 
 ## 2. Minification
 
+- Run `npm run build` to create or update minified files, and `npm test` to check them all. The build only rewrites files that don't match their source. GitHub runs `npm test` on every push to `main` and every pull request (`.github/workflows/check.yml`). A failed check doesn't stop the docs page from publishing, so run it before you push.
 - Validate every `.min.bk.js` by pasting it into DevTools Console before distribution — a passing build isn't proof it still runs.
-- Bookmarklet URLs are percent-decoded before they run, so any `%` followed by two hex digits in the minified code turns into another character (`a%60` becomes a backtick, `h%24` becomes `$`). Pasting into the console won't catch this; running it from a bookmark will. Avoid the `%` operator in source (use `a - 60 * Math.floor(a / 60)`), and check the minified file with `grep -E '%[0-9A-Fa-f]{2}'`, which should return nothing.
+- Bookmarklet URLs are percent-decoded before they run, so any `%` followed by two hex digits in the minified code turns into another character (`a%60` becomes a backtick, `h%24` becomes `$`). Pasting into the console won't catch this; running it from a bookmark will. Avoid the `%` operator in source (use `a - 60 * Math.floor(a / 60)`). `npm test` fails if a minified file contains one of these sequences.
 
 ---
 
