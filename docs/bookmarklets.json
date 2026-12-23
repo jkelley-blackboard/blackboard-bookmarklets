@@ -8,7 +8,7 @@
   },
   {
     "label": "Bb Display Entitlements",
-    "description": "Displays entitlements for all system/courrse roles on the privileges page.",
+    "description": "Displays entitlements for all system/course roles on the privileges page.",
     "path": "display_entitlements/display_entitlments_bookmarklet.min.bk.js",
     "category": "Enhanced Display",
     "lastUpdated": "2025-09-21"
@@ -56,35 +56,35 @@
     "lastUpdated": "2026-07-30"
   },
   {
-    "label": "Building Blocks Compare",
+    "label": "Bb Building Blocks Compare",
     "description": "Download B2 list and upload to compare between versions or systems.",
     "path": "b2_compare/b2_compare_bookmarklet.min.bk.js",
     "category": "Other Tools",
     "lastUpdated": "2025-10-14"
   },
   {
-    "label": "Institutional Hierarchy Export",
+    "label": "Bb Institutional Hierarchy Export",
     "description": "Exports all nodes as a pipe-delimited snapshot, JSON, or a Word .docx outline",
     "path": "institutionalHierarchy_export/institutionalHierarchy_export_bookmarklet.min.bk.js",
     "category": "Extractors",
     "lastUpdated": "2026-07-27"
   },
   {
-    "label": "User UUID Export",
+    "label": "Bb User UUID Export",
     "description": "Generates a list of UUID values for input usernames.",
     "path": "uuid_lookup/uuid_lookup_bookmarklet_min.js",
     "category": "Extractors",
     "lastUpdated": "2026-02-20"
   },
   {
-    "label": "LTI Placements Export",
+    "label": "Bb LTI Placements Export",
     "description": "Generate, search and export a list of all LTI placements",
     "path": "lti_placements/lti_placements_bookmarklet.min.bk.js",
     "category": "Extractors",
     "lastUpdated": "2026-10-20"
   },
   {
-    "label": "Orphaned Grades",
+    "label": "Bb Orphaned Grades",
     "description": "Analyze Grade Items for Missing Content",
     "path": "orphan_grades/orphan_grades_bookmarklet.min.bk.js",
     "category": "Other Tools",
@@ -121,6 +121,7 @@
   {
     "label": "Bb Bulk Delete Helper",
     "description": "Selects every option on a course's Bulk Delete page and fills in the confirmation, then lists them for review before you submit",
+    "warning": "Sets up a permanent deletion. Clicking Submit on the page removes the selected course content and enrollments, and cannot be undone.",
     "path": "bulk_delete_helper/bulk_delete_helper_bookmarklet.min.bk.js",
     "category": "Other Tools",
     "lastUpdated": "2026-11-13"

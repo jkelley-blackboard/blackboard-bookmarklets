@@ -1,7 +1,7 @@
 # Blackboard Bookmarklets
 
 A collection of **experimental bookmarklets** for Blackboard LMS administrators and support teams.
-These lightweight tools run directly in your browser on the relevant Blackboard page — no installation, no extensions, no special permissions required.
+These lightweight tools run directly in your browser on the relevant Blackboard page, with nothing to install and no browser extension. Each tool works within your own Blackboard permissions, and most need an administrator account.
 
 > ⚠ **Experimental.** These bookmarklets are provided as-is, without warranty or official support from Blackboard. Use at your own risk, and verify behavior in a test environment before using in production. They may break after Blackboard SaaS updates.
 
@@ -23,7 +23,7 @@ A **bookmarklet** is a small JavaScript program stored as a browser bookmark. Wh
 
 **Why use bookmarklets?**
 - No installation or deployment required
-- No browser extensions or elevated permissions needed
+- No browser extensions needed
 - Easy to share across a team
 - Work alongside Blackboard without modifying it
 
@@ -58,12 +58,15 @@ Contributions are welcome — new bookmarklets, bug fixes, or improvements to ex
 
 ```json
 {
-  "label": "Your Tool Name",
-  "description": "One sentence describing what it does.",
+  "label": "Bb Your Tool Name",
+  "description": "One sentence describing what it does",
   "path": "your-folder/your-tool.min.bk.js",
-  "category": "Existing or New Category"
+  "category": "Existing or New Category",
+  "lastUpdated": "YYYY-MM-DD"
 }
 ```
+
+   If the tool changes or deletes data, or sets up a deletion, also add a `"warning"` that says what is lost and whether it can be undone. It appears on the tool's card with a ⚠ icon.
 
 6. Submit a pull request with a description of the change.
 

@@ -2,6 +2,8 @@
 
 Prepares the course Bulk Delete page in Blackboard LMS in one click. It selects every delete option, types `Delete` in the confirmation box, and opens a panel that names the target course and lists each option it selected, so an administrator can review everything before submitting. The bookmarklet never submits the form itself. It is useful after a term purge that leaves straggler courses behind: removing all of a course's content first usually lets the course delete succeed on the next try.
 
+> ⚠ **This tool sets up a permanent deletion.** The bookmarklet doesn't delete anything itself, but clicking **Submit** on the page removes the selected course content, and every enrollment if **Users** is selected. It cannot be undone. Check the course and the list first, and try it in a test environment.
+
 Based on a bookmarklet by Bradley Lawton, shared with the Blackboard community.
 
 ---

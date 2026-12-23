@@ -296,7 +296,12 @@ const ensurePanel = (doc, options = {}) => {
     `${p} .cmp-card{border:1px solid var(--bbp-divider);background:var(--bbp-bg);border-radius:4px;padding:8px 12px;margin:8px 0}`,
     `${p} .cmp-muted{color:var(--bbp-muted);font-size:12px}`,
     `${p} .cmp-mono{font-family:ui-monospace,Consolas,monospace;font-size:11px}`,
-    `${p} .cmp-srcline{white-space:pre-wrap;word-break:break-word}`
+    `${p} .cmp-srcline{white-space:pre-wrap;word-break:break-word}`,
+    // Ultra hides native checkboxes and radios (opacity 0), strips the menu arrow and stretches text boxes
+    `${p} input[type=checkbox],${p} input[type=radio]{opacity:1;position:static;width:16px;height:16px;margin:0 4px 0 0;vertical-align:middle}`,
+    `${p} input[type=text],${p} select{font:inherit;color:inherit;width:auto;height:auto;margin:0;padding:6px 8px;border:1px solid var(--bbp-muted);border-radius:4px;background:var(--bbp-bg)}`,
+    `${p} select{appearance:auto;display:inline-block;max-width:260px}`,
+    `${p} label{font:inherit;color:inherit;margin:0;display:inline}`
   ].join('');
   panel.appendChild(style);
   doc.body.appendChild(panel);
@@ -311,6 +316,8 @@ const ensurePanel = (doc, options = {}) => {
 - Requires `esc()` (section 1) and `getUltraTheme()` (section 6.1).
 - Each CSS rule is a single-line string, so minification can't break it.
 - Older bookmarklets still embed the previous yellow/purple version of this helper; they'll be moved to this one over time.
+- **Form controls:** Ultra's page styles hide native checkboxes and radio buttons, so the panel restores them. Bookmarklets that embed an earlier copy of this helper need these rules added before they use form controls.
+- **Password managers** can treat a text box labeled "User" or "Username" as a sign-in field and cover the panel with a popup. Add these attributes to any such box: `autocomplete="off" data-1p-ignore data-lpignore="true" data-bwignore="true" data-form-type="other"`.
 
 ---
 
@@ -353,6 +360,88 @@ const addBtn = (doc, wrap, label, fn, id) => {
 - You can easily extend the panel with custom sections (e.g., logs, tables, progress bars).
 
 ---
+
+## 7. Changing Data with the REST API
+
+A bookmarklet can read from the public REST API with the browser's session cookie alone. Writes (POST, PUT, PATCH, DELETE) also need the session's XSRF token in an `X-Blackboard-XSRF` header. Without it they are refused with a 403, "This request is not associated with a valid session", even though the user is signed in.
+
+Every call runs with the signed-in user's own privileges.
+
+---
+
+### 7.1 getXsrfToken()
+
+**Purpose:** Get the XSRF token for the current session.
+
+**Returns:** A promise for the token *(string)*. Throws if the user isn't signed in or no token comes back.
+
+**Code:**
+
+```js
+const getXsrfToken = async () => {
+  const r = await fetch(`${location.origin}/learn/api/v1/utilities/xsrfToken`, { credentials: 'same-origin' });
+  if (!r.ok) throw new Error(`HTTP ${r.status} getting the XSRF token`);
+  const { xsrfToken } = await r.json();
+  if (!xsrfToken) throw new Error('No XSRF token returned');
+  return xsrfToken;
+};
+```
+
+**Notes:**
+
+- This is a private endpoint, so it could change in a future release.
+- Get the token once at the start of each run. Don't store, log or display it.
+
+---
+
+### 7.2 apiWrite(method, path, token, body)
+
+**Purpose:** Send one write to the REST API and return its result without throwing on an HTTP error, so a bulk run can record the failure and continue.
+
+**Parameters:**
+
+- `method` *(string)*: `POST`, `PUT`, `PATCH` or `DELETE`.
+- `path` *(string)*: path from the site root, for example `/learn/api/public/v1/courses/_1_1/users/_2_1`.
+- `token` *(string)*: from `getXsrfToken()`.
+- `body` *(object, optional)*: sent as JSON.
+
+**Returns:** A promise for `{ ok, status, data }`. `data` is `null` when there is no response body, as with DELETE.
+
+**Example usage:**
+
+```js
+const token = await getXsrfToken();
+const res = await apiWrite('PATCH', `/learn/api/public/v1/courses/${courseId}/users/${userId}`, token, { availability: { available: 'Disabled' } });
+if (!res.ok) console.error(res.status, res.data?.message);
+```
+
+**Code:**
+
+```js
+const apiWrite = async (method, path, token, body) => {
+  const headers = { 'X-Blackboard-XSRF': token };
+  if (body) headers['Content-Type'] = 'application/json';
+  const r = await fetch(location.origin + path, { method, credentials: 'same-origin', headers, body: body ? JSON.stringify(body) : undefined });
+  let data = null;
+  try { data = await r.json(); } catch (e) { /* no response body */ }
+  return { ok: r.ok, status: r.status, data };
+};
+```
+
+---
+
+### 7.3 Safety rules for tools that change data
+
+`bulk_unenroll` is the reference example.
+
+- **Default to the reversible action**, and offer an undo where the API allows it.
+- **Require a typed confirmation** for anything permanent. List exactly what will be removed, and fix that list when the confirmation opens.
+- **Act only on what the user can see.** Filtering a row out also unticks it.
+- **Clear the selection when the action changes,** so items ticked for a reversible action can't end up being deleted.
+- **Send one request at a time,** with a Stop button. Closing the panel must also stop the run.
+- **Show the result for each item,** and offer a download of what was changed.
+- **Stop on a 401.** The session has ended and the remaining requests will fail.
+- **Warn in three places** with a ⚠ icon: the panel, the top of the README, and the `warning` field in `docs/bookmarklets.json`.
 
 ---
 
