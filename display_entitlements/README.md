@@ -42,7 +42,6 @@ The **Display Entitlements** bookmarklet helps Blackboard administrators quickly
 display_entitlements/
 ├── display_entitlments_bookmarklet.js # Main development file
 ├── display_entitlments_bookmarklet.min.bk.js # Minified bookmarklet for distribution
-├── display_entitlments_original.js # Older/original variant (kept for reference)
 └── README.md # This file
 
 
