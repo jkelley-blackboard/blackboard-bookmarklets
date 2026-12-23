@@ -7,7 +7,7 @@
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,300;0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&family=Wittgenstein:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="groovy_index.css">
+  <link rel="stylesheet" href="groovy_index.css?v=2">
   <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
 </head>
 <body>
@@ -190,17 +190,46 @@
     });
     document.addEventListener("keydown", e => { if (e.key === "Escape") closeModal(); });
 
-    // ── Skeleton card builder ─────────────────────────────────────────────────
+    // ── Card builders ─────────────────────────────────────────────────────────
     function makeSkeleton() {
       const card = document.createElement("div");
       card.className = "bm-card bm-card--skeleton";
       card.innerHTML = `
-        <div class="skeleton-title"></div>
-        <div class="skeleton-line"></div>
-        <div class="skeleton-line short"></div>
-        <div class="skeleton-footer"></div>
+        <div class="bm-card-banner"><div class="skeleton-title"></div></div>
+        <div class="bm-card-body">
+          <div class="skeleton-line"></div>
+          <div class="skeleton-line short"></div>
+          <div class="skeleton-footer"></div>
+        </div>
       `;
       return card;
+    }
+
+    // Tile with a title banner and an empty body. The banner drops the "Bb " prefix;
+    // the drag button keeps the full label, since that becomes the bookmark's name.
+    function makeCard(label, anchorId) {
+      const card      = document.createElement("div");
+      card.className  = "bm-card";
+      const banner    = document.createElement("div");
+      banner.className = "bm-card-banner";
+      const title     = document.createElement("h3");
+      title.className = "bm-card-title";
+      const name      = label.replace(/^Bb /, "");
+      if (anchorId) {
+        card.id       = anchorId;
+        const anchor  = document.createElement("a");
+        anchor.href   = `#${anchorId}`;
+        anchor.title  = "Link to this bookmarklet";
+        anchor.textContent = name;
+        title.appendChild(anchor);
+      } else {
+        title.textContent = name;
+      }
+      banner.appendChild(title);
+      const body      = document.createElement("div");
+      body.className  = "bm-card-body";
+      card.append(banner, body);
+      return { card, body };
     }
 
     // ── Main data load ────────────────────────────────────────────────────────
@@ -269,25 +298,13 @@
 
                 // Build real card
                 const folder   = bm.path.split("/")[0];
-                const card     = document.createElement("div");
-                card.className = "bm-card";
-                card.id        = folder;
-
-                // Card title, linked to the card's own anchor
-                const title    = document.createElement("h3");
-                title.className = "bm-card-title";
-                const anchor   = document.createElement("a");
-                anchor.href    = `#${folder}`;
-                anchor.title   = "Link to this bookmarklet";
-                anchor.textContent = bm.label;
-                title.appendChild(anchor);
-                card.appendChild(title);
+                const { card, body } = makeCard(bm.label, folder);
 
                 // Description
                 const desc     = document.createElement("p");
                 desc.className = "bm-card-desc";
                 desc.textContent = bm.description;
-                card.appendChild(desc);
+                body.appendChild(desc);
 
                 // Warning for tools that change or delete data (optional "warning" field)
                 if (bm.warning) {
@@ -300,7 +317,7 @@
                   const text = document.createElement("span");
                   text.textContent = bm.warning;
                   warn.append(icon, text);
-                  card.appendChild(warn);
+                  body.appendChild(warn);
                 }
 
                 // Last-updated meta
@@ -309,7 +326,7 @@
                   const meta = document.createElement("p");
                   meta.className = "bm-card-meta";
                   meta.textContent = `Updated ${updatedText}`;
-                  card.appendChild(meta);
+                  body.appendChild(meta);
                 }
 
                 // Footer: drag button + copy button + readme button
@@ -368,7 +385,7 @@
                 readmeBtn.onclick = () => showReadme(folder, bm.label);
                 actions.appendChild(readmeBtn);
 
-                card.appendChild(footer);
+                body.appendChild(footer);
 
                 // Swap skeleton for real card
                 grid.replaceChild(card, skeleton);
@@ -378,18 +395,13 @@
                 console.error("Error loading bookmarklet:", bm.label, err);
 
                 // Error card (replace skeleton)
-                const card      = document.createElement("div");
-                card.className  = "bm-card bm-card--error";
-
-                const title     = document.createElement("h3");
-                title.className = "bm-card-title";
-                title.textContent = bm.label;
-                card.appendChild(title);
+                const { card, body } = makeCard(bm.label);
+                card.classList.add("bm-card--error");
 
                 const msg       = document.createElement("p");
                 msg.className   = "bm-card-desc";
                 msg.textContent = "⚠ Could not load bookmarklet file.";
-                card.appendChild(msg);
+                body.appendChild(msg);
 
                 grid.replaceChild(card, skeleton);
               });
