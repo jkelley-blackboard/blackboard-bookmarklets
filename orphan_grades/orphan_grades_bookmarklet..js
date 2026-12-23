@@ -14,8 +14,8 @@
  *                        (discussions, journals, wikis, LTI items, etc.)
  *
  * APIs used:
- *   Private: /learn/api/v1/courses/{id}/gradebook/columns
- *   Public:  /learn/api/public/v1/courses/{id}/contents
+ *   Non-public: /learn/api/v1/courses/{id}/gradebook/columns
+ *   Public:     /learn/api/public/v1/courses/{id}/contents
  *
  * Author: Jef Kelley / Blackboard Solutions Engineering
  */
@@ -46,7 +46,7 @@
     'resource/x-bb-blti-link'  : 'LTI',
   }[h] || h || 'Unknown');
 
-  // Paginated fetch — handles both private and public API pagination
+  // Paginated fetch — handles both non-public and public API pagination
   async function getAll(url) {
     let r = [], o = 0;
     while (true) {

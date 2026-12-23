@@ -64,7 +64,7 @@ bulk_unenroll/
 
 ## Development / Implementation Notes
 
-- **Writes need an XSRF token.** The public REST API accepts the browser's session cookie for GET requests, but refuses writes with a 403 ("This request is not associated with a valid session") unless they send an `X-Blackboard-XSRF` header. The token comes from `GET /learn/api/v1/utilities/xsrfToken`, a private endpoint that could change in a future release. It is fetched at the start of each run and is never stored or shown.
+- **Writes need an XSRF token.** The public REST API accepts the browser's session cookie for GET requests, but refuses writes with a 403 ("This request is not associated with a valid session") unless they send an `X-Blackboard-XSRF` header. The token comes from `GET /learn/api/v1/utilities/xsrfToken`, a non-public endpoint that could change in a future release. It is fetched at the start of each run and is never stored or shown.
 - **User search:** `GET /learn/api/public/v1/users` with `userName` and with `name.family`, merged by user ID, up to 25 matches for each.
 - **Enrollments:** `GET /learn/api/public/v1/users/{userId}/courses?expand=course`, following paging. Term and data source names come from `/terms` and `/dataSources`; if either lookup fails, the ID is shown instead.
 - **Disable and undo:** `PATCH /learn/api/public/v1/courses/{courseId}/users/{userId}` with `availability.available` set to `Disabled`, or to the earlier value for undo.

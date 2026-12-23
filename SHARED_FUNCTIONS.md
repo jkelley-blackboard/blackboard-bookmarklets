@@ -389,7 +389,7 @@ const getXsrfToken = async () => {
 
 **Notes:**
 
-- This is a private endpoint, so it could change in a future release.
+- This is a non-public endpoint, so it could change in a future release.
 - Get the token once at the start of each run. Don't store, log or display it.
 
 ---

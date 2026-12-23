@@ -11,7 +11,7 @@
  * APIs/Pages: GET    /learn/api/public/v1/users?userName= and ?name.family= (user search)
  *             GET    /learn/api/public/v1/users/{userId}/courses?expand=course (enrollments)
  *             GET    /learn/api/public/v1/terms, /learn/api/public/v1/dataSources (labels)
- *             GET    /learn/api/v1/utilities/xsrfToken (private; token required for writes)
+ *             GET    /learn/api/v1/utilities/xsrfToken (non-public; token required for writes)
  *             PATCH  /learn/api/public/v1/courses/{courseId}/users/{userId} (disable, undo)
  *             DELETE /learn/api/public/v1/courses/{courseId}/users/{userId} (delete)
  * Author: Jeff Kelley / Blackboard Solutions Engineering, from an idea by Nate Lison

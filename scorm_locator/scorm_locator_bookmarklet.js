@@ -10,7 +10,7 @@
  * APIs/Pages: GET /learn/api/public/v1/courses/{id}
  *             GET /learn/api/public/v1/courses/{id}/contents?recursive=true
  *             GET /learn/api/public/v1/courses/{id}/contents/{contentId}/children (fallback walk)
- *             GET /learn/api/v1/courses/{id}/contents/{contentId} (private; SCORM launch URL)
+ *             GET /learn/api/v1/courses/{id}/contents/{contentId} (non-public; SCORM launch URL)
  *             /ultra/courses/{id}/scorm/launchFrame (preview)
  *             GET  /webapps/cmsmain/webui/internal/courses/{Course ID}/content/{contentId} (folder + nonce)
  *             POST /webapps/cmsmain/webui/internal/courses/{Course ID}/content/{contentId}.zip (download)
@@ -169,7 +169,7 @@
   }
 
   // The SCORM engine's launch URL includes a tenant-specific plugin handle, so read it from the
-  // item (private API) and wrap it the way Ultra's launchFrame expects: "/" becomes "~2F" and the
+  // item (non-public API) and wrap it the way Ultra's launchFrame expects: "/" becomes "~2F" and the
   // rest is URI-encoded except ":". Never write literal percent-escapes here (bookmarks decode them).
   async function getPreviewUrl(contentId) {
     try {

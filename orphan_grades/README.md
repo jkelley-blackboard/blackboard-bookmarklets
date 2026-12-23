@@ -57,12 +57,12 @@ orphan_grades/
 
 ## Development / Implementation Notes
 - The bookmarklet fetches data from two Blackboard REST API endpoints:
-  - **Private API** `/learn/api/v1/courses/{id}/gradebook/columns` — full column metadata including `visibleInBook`, `calculationType`, `scoreProviderHandle`, `contentId`, and `dueDate`.
+  - **Non-public API** `/learn/api/v1/courses/{id}/gradebook/columns` — full column metadata including `visibleInBook`, `calculationType`, `scoreProviderHandle`, `contentId`, and `dueDate`.
   - **Public API** `/learn/api/public/v1/courses/{id}/contents` — the full recursive content tree with grade column cross-references via `contentHandler.gradeColumnId`.
 - A grade column is classified as orphaned when its ID does not appear in the content tree's `gradeColumnId` references, its `contentId` (if present) does not resolve to a content item, and no content item title matches the column name.
 - Name matching is case-insensitive and covers all external gradable types — discussions, journals, wikis, blogs, and LTI tools — without requiring a separate API call per type.
 - System columns (`calculationType` of `CUSTOM` or `CALCULATED`, and common calculated column names) are excluded from analysis.
-- The `visibleInBook` field from the private API determines whether a column is reachable through the instructor UI. Columns with `visibleInBook: false` are reported separately as they require API or Settings access to manage.
+- The `visibleInBook` field from the non-public API determines whether a column is reachable through the instructor UI. Columns with `visibleInBook: false` are reported separately as they require API or Settings access to manage.
 - Pagination is handled automatically — all columns and content items are fetched regardless of course size.
 - The panel is injected as a fixed-position overlay and does not interfere with normal page functionality. Running the bookmarklet a second time replaces the existing panel.
 
