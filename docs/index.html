@@ -40,7 +40,7 @@
         <ul class="whats-new-list">
           <li>
             <time datetime="2026-12-23">23 Dec 2026</time>
-            <div><span class="whats-new-tag">New</span> <strong>Bb Bulk Unenroll</strong> finds a user, lists all of their course enrollments by term, and disables or deletes the ones you select. Disable keeps grades and can be undone from the panel; Delete is permanent and asks you to type a confirmation. Based on an idea by Nate Lison.</div>
+            <div><span class="whats-new-tag">New</span> <strong>Bb Bulk Unenroll</strong> finds a user, lists all of their course enrollments by term, and disables or deletes the ones you select. Disable keeps grades and can be undone from the panel. <strong>⚠ Delete permanently removes the enrollment with its grades and attempts</strong>, so it asks you to type a confirmation first. Based on an idea by Nate Lison.</div>
           </li>
           <li>
             <time datetime="2026-11-13">13 Nov 2026</time>
@@ -288,6 +288,20 @@
                 desc.className = "bm-card-desc";
                 desc.textContent = bm.description;
                 card.appendChild(desc);
+
+                // Warning for tools that change or delete data (optional "warning" field)
+                if (bm.warning) {
+                  const warn = document.createElement("p");
+                  warn.className = "bm-card-warning";
+                  const icon = document.createElement("span");
+                  icon.className = "bm-card-warning-icon";
+                  icon.setAttribute("aria-hidden", "true");
+                  icon.textContent = "⚠";
+                  const text = document.createElement("span");
+                  text.textContent = bm.warning;
+                  warn.append(icon, text);
+                  card.appendChild(warn);
+                }
 
                 // Last-updated meta
                 const updatedText = formatDate(bm.lastUpdated);

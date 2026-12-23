@@ -128,6 +128,7 @@
   {
     "label": "Bb Bulk Unenroll",
     "description": "Finds a user, lists their course enrollments by term, and disables or permanently deletes the ones you select",
+    "warning": "Changes live data. Delete permanently removes enrollments with their grades and attempts, and cannot be undone.",
     "path": "bulk_unenroll/bulk_unenroll_bookmarklet.min.bk.js",
     "category": "Other Tools",
     "lastUpdated": "2026-12-23"

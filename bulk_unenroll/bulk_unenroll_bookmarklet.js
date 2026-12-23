@@ -211,6 +211,12 @@
   const body = document.createElement('div');
   body.innerHTML = '<div id="bunTools" hidden><div class="bun-bar"><input type="text" id="bunFilter" aria-label="Filter enrollments" placeholder="Filter by course, term or data source" style="flex:1;min-width:200px"><select id="bunRole" aria-label="Filter by role"></select></div><div class="bun-bar"><label><input type="radio" name="bunMode" value="disable" checked>Disable</label><label style="color:var(--bbp-error)"><input type="radio" name="bunMode" value="delete">Delete</label><span class="cmp-muted" id="bunHint" style="flex:1"></span></div></div><div id="bunConfirm"></div>';
   btnRow.before(body);
+  // Standing warning, in view before the first search: this tool writes to the live system
+  const warning = document.createElement('div');
+  warning.className = 'cmp-card';
+  warning.style.cssText = 'display:flex;gap:10px;align-items:flex-start;border-color:var(--bbp-error);border-left-width:4px';
+  warning.innerHTML = '<span aria-hidden="true" style="font-size:20px;line-height:1.2;color:var(--bbp-error)">⚠</span><div><b style="color:var(--bbp-error)">This tool changes live data.</b> Changes apply immediately. <b>Delete</b> permanently removes the enrollment with its grades and attempts, and it cannot be undone.</div>';
+  top.before(warning);
   // The list goes below the buttons and status, so they stay in view above a long list
   const results = document.createElement('div');
   results.innerHTML = '<div id="bunList"></div><div class="cmp-muted" style="margin-top:12px">Based on an idea by Nate Lison, shared with the Blackboard community.</div>';
@@ -246,7 +252,7 @@
     const n = selectedRows().length;
     const del = mode() === 'delete';
     applyBtn.hidden = !user;
-    applyBtn.textContent = del ? `Delete selected (${n})…` : `Disable selected (${n})`;
+    applyBtn.textContent = del ? `⚠ Delete selected (${n})…` : `Disable selected (${n})`;
     applyBtn.classList.toggle('bun-danger', del);
     applyBtn.disabled = busy || !n || !!pending;
     stopBtn.hidden = !busy;
@@ -258,7 +264,7 @@
       if (!el.closest('#bunConfirm') && !el.closest('#bunList')) el.disabled = busy;
     });
     $('bunHint').textContent = del
-      ? 'Permanently removes the enrollment, including grades and attempts.'
+      ? '⚠ Permanently removes the enrollment, including grades and attempts. This cannot be undone.'
       : 'Makes the course unavailable to this user. Grades are kept, and you can undo it.';
   }
 
@@ -408,7 +414,14 @@
   const refilter = () => { closeConfirm(); render(); };
   $('bunFilter').oninput = refilter;
   $('bunRole').onchange = refilter;
-  panel.querySelectorAll('input[name="bunMode"]').forEach(r => { r.onchange = refilter; });
+  // Courses ticked for one action never carry over to the other, so a selection made for
+  // Disable (or left over from a stopped run) can't end up being deleted.
+  panel.querySelectorAll('input[name="bunMode"]').forEach(el => {
+    el.onchange = () => {
+      rows.forEach(r => { r.checked = false; });
+      refilter();
+    };
+  });
 
   // ── Apply changes ─────────────────────────────────────────────────────────
   // One request at a time, so a run can be stopped and each result is shown as it happens.
@@ -484,7 +497,7 @@
   function askDelete(targets) {
     pending = targets;
     const box = $('bunConfirm');
-    box.innerHTML = `<div class="cmp-card" style="border-color:var(--bbp-error)"><div style="color:var(--bbp-error);font-weight:600">Permanently delete ${targets.length} ${targets.length === 1 ? 'enrollment' : 'enrollments'} for ${esc(userLabel(user))}?</div><div style="margin:4px 0">This removes the user's grades and attempts in these courses and cannot be undone. To keep them, use Disable instead.</div><div class="cmp-srcline" style="max-height:120px;overflow:auto;margin:8px 0">${targets.map(r => `${esc(r.courseId)} <span class="cmp-muted">${esc(r.role)}</span>`).join('<br>')}</div><div class="bun-bar"><label for="bunType">Type DELETE to confirm</label><input type="text" id="bunType" autocomplete="off"></div></div>`;
+    box.innerHTML = `<div class="cmp-card" style="border-color:var(--bbp-error)"><div style="color:var(--bbp-error);font-weight:600">⚠ Permanently delete ${targets.length} ${targets.length === 1 ? 'enrollment' : 'enrollments'} for ${esc(userLabel(user))}?</div><div style="margin:4px 0">This removes the user's grades and attempts in these courses and cannot be undone. To keep them, use Disable instead.</div><div class="cmp-srcline" style="max-height:120px;overflow:auto;margin:8px 0">${targets.map(r => `${esc(r.courseId)} <span class="cmp-muted">${esc(r.role)}</span>`).join('<br>')}</div><div class="bun-bar"><label for="bunType">Type DELETE to confirm</label><input type="text" id="bunType" autocomplete="off"></div></div>`;
     const bar = box.querySelector('.bun-bar');
     const go = addBtn(document, bar, 'Delete permanently', async () => {
       const list = pending;

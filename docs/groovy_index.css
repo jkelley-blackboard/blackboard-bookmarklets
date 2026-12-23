@@ -278,6 +278,14 @@ h2 { font-family: var(--font-display); font-size: 2rem; font-weight: 400; color:
   color: var(--bb-dark); line-height: 1.3;
 }
 .bm-card-desc { font-size: 0.82rem; color: var(--text-mid); line-height: 1.45; flex: 1; }
+.bm-card-warning {
+  display: flex; gap: 0.45rem; align-items: flex-start;
+  font-size: 0.78rem; font-weight: 600; line-height: 1.4;
+  color: #8f1d14; background: #fdeeec;
+  border-left: 3px solid #b3261e; border-radius: var(--radius-sm);
+  padding: 0.45rem 0.55rem; margin: 0.15rem 0;
+}
+.bm-card-warning-icon { font-size: 1.05rem; line-height: 1.1; }
 .bm-card-meta { font-size: 0.7rem; color: var(--text-muted); margin: -0.1rem 0 0; }
 .bm-card-footer {
   display: flex; flex-direction: column; gap: 0.45rem;

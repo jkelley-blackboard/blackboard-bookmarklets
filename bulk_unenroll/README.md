@@ -2,6 +2,8 @@
 
 Finds a user in Blackboard LMS, lists all of their course enrollments grouped by term, and disables or deletes the ones you select. It is useful when a faculty member leaves or changes departments and has to come out of many courses at once. Disable is the default because it keeps grades and can be undone; Delete is permanent and asks for a typed confirmation.
 
+> ⚠ **This tool changes live data and can permanently remove it.** Changes apply immediately, with your own account and privileges. **Delete** removes the enrollment together with the user's grades and attempts in that course, and it cannot be undone. Use **Disable** unless you are certain, and try the tool in a test environment first.
+
 Based on an idea by Nate Lison, shared with the Blackboard community.
 
 ---
@@ -39,9 +41,7 @@ Based on an idea by Nate Lison, shared with the Blackboard community.
 
 ### Notes & Troubleshooting
 
-- **Delete is permanent.** It removes the user's grades and attempts in those courses. Use Disable unless you are sure, and try the tool in a test environment first.
-- **Changes apply immediately.** They run with your own account and privileges.
-- **Only visible courses are changed.** Filtering a course out of the list also unticks it.
+- **Only visible courses are changed.** Filtering a course out of the list also unticks it, and switching between Disable and Delete clears every tick.
 - **Undo covers the last disable run only.** It is lost when you close the panel, run the bookmarklet again or search for another user. After that, change the enrollment's availability in the course itself.
 - **Enrollments managed by a student information system** may refuse the change, or may come back the next time the integration runs. The **Data source** column helps you spot them. Correct those in the source system.
 - **Merged courses:** enrollments made through a child course are marked in the list. Test one before changing many.
