@@ -84,9 +84,10 @@ A privilege's `status` is `permitted`, `restricted` or `inherited`.
 
 ### Notes & Troubleshooting
 
-- JSON files from [Role Download](../role_download/) use a different layout and don't work here. Use a CSV file, or a JSON file that this tool created.
-- An inherited privilege on the page counts as permitted. In a JSON file, an inherited privilege can be marked as a mismatch even when the role hasn't changed.
-- The CSV format has no "inherited" status. Inherited privileges are written as `false`, and `false` counts as restricted in a comparison.
+- JSON files from [Role Download](../role_download/) work here too, and [Role Compare](../role_compare/) can read the files this tool creates.
+- With a JSON file, inherited counts as permitted on both sides. A change between inherited and permitted isn't marked.
+- The CSV format has no "inherited" status: an inherited privilege is written as `false`. With a CSV file, inherited counts as restricted on both sides, so a change between inherited and restricted isn't marked. Use a JSON file to find those changes.
+- If you saved this bookmarklet before December 23, 2026, replace your bookmark. Earlier versions could mark inherited privileges as mismatches when nothing had changed.
 - "Go to the manage privileges page" means you're on another page.
 - "Show All is required" means the list is split across pages. Click **Show All** on the page, then run the bookmarklet again.
 - If an upload is rejected, check that the JSON file has a `privileges` object, or that the CSV file has at least one row of data.
@@ -108,7 +109,7 @@ role_privliges_utility/
 
 - The tool runs on `/webapps/blackboard/execute/managePrivileges` with `showAll=true`, and reads rows only from `tbody#listContainer_databody`.
 - One function, `readRow(tr)`, reads the entitlement, name and status from each row. It ignores the entitlement IDs that the tool adds to the page.
-- Privileges are matched by entitlement ID. The tool doesn't check the format of the IDs in an uploaded file.
+- Privileges are matched by entitlement ID, which `indexByEntitlement()` reads from either JSON layout. The tool doesn't check the format of the IDs in an uploaded file.
 
 ---
 

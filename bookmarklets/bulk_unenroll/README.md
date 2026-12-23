@@ -47,6 +47,7 @@ Based on an idea by Nate Lison, shared with the Blackboard community.
 - **Merged courses:** enrollments made through a child course are marked in the list. Test one before changing many.
 - **"Failed (403)":** your account doesn't have the privilege to change that enrollment.
 - **"Your session has ended":** sign in again and rerun the bookmarklet. Courses already marked Done were changed.
+- **An apostrophe at the start of a value in the CSV file:** the tool adds it to values that start like a formula, such as `=`, so a spreadsheet can't run them.
 - **User not found:** search by username or last name only, not by first name or email.
 
 ---

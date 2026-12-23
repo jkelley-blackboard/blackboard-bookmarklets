@@ -152,6 +152,34 @@
     return 'restricted';
   };
 
+  const getRowEntitlement = (tr) => tr.querySelector('input[type="checkbox"]')?.value || '';
+
+  /**************************************************************
+   * Uploaded privileges, in either JSON layout:
+   *   Role Download: { "<name>": { status, entitlement } }
+   *   Role Utility:  { "<entitlement>": { status, name } }
+   * "Inherited" counts as permitted, as it does on the page.
+   *************************************************************/
+  const indexPrivileges = (privileges) => {
+    const items = Object.entries(privileges).map(([key, v]) => ({
+      name: v?.name || (v?.entitlement ? key : ''),
+      entitlement: v?.entitlement || (v?.name ? key : ''),
+      label: v?.name || key,
+      key,
+      status: v?.status === 'inherited' ? 'permitted' : v?.status
+    }));
+    const byEntitlement = new Map(items.filter(i => i.entitlement).map(i => [i.entitlement, i]));
+    const byName = new Map(items.map(i => [i.name || i.key, i]));
+    // Match on the entitlement ID; fall back to the name only for items that have no ID
+    const find = (tr) => {
+      const hit = byEntitlement.get(getRowEntitlement(tr));
+      if (hit) return hit;
+      const named = byName.get(getRowName(tr));
+      return named && !named.entitlement ? named : undefined;
+    };
+    return { items, find };
+  };
+
   const warningIcon = (doc) => {
     const s = doc.createElement('span');
     s.innerHTML = '⚠';
@@ -202,8 +230,9 @@
     const rows = parsePrivilegesCsv(text);
     const privileges = {};
     rows.forEach(({ name, permitted, entitlement }) => {
-      privileges[name] = { status: permitted ? 'permitted' : 'restricted', entitlement };
+      privileges[entitlement] = { status: permitted ? 'permitted' : 'restricted', name };
     });
+    if (!rows.length) throw new Error('No privilege rows found');
     return {
       source: { format: 'Blackboard native CSV', file: filename || '' },
       privileges
@@ -241,7 +270,14 @@
    *************************************************************/
   const runComparison = (doc, panel, data) => {
     const rows = Array.from(doc.querySelectorAll('tbody#listContainer_databody>tr'));
-    const pageNames = new Set();
+    const { items, find } = indexPrivileges(data.privileges);
+    const matched = new Set();
+    const onlyPage = [];
+    // The CSV format writes an inherited privilege as false, so read the page the same way for a CSV
+    const comparable = (tr) => {
+      const s = getActualStatus(tr);
+      return s === 'inherited' ? (data.fromCsv ? 'restricted' : 'permitted') : s;
+    };
     let mismatches = 0, expectedPermitted = 0, expectedRestricted = 0;
 
     // Pass 1: annotate mismatches with icon (no row highlighting)
@@ -249,13 +285,13 @@
       const name = getRowName(tr);
       if (!name) return;
 
-      pageNames.add(name);
+      const item = find(tr);
+      if (item) matched.add(item);
+      else onlyPage.push(name);
 
       const td2 = tr.querySelector('td:nth-child(2)');
-      const actualRaw = getActualStatus(tr);
-      const actualForCompare = (actualRaw === 'inherited') ? 'permitted' : actualRaw;
-
-      const expected = data.privileges?.[name]?.status;
+      const actualForCompare = comparable(tr);
+      const expected = item?.status;
 
       // Count expected for summary
       if (expected === 'permitted') expectedPermitted++;
@@ -287,10 +323,8 @@
     const filtersRow = panel.querySelector('#buttonRowFilters');
     const applyFilter = (mode) => {
       rows.forEach((tr) => {
-        const name = getRowName(tr);
-        const expected = data.privileges?.[name]?.status;
-        const actualRaw = getActualStatus(tr);
-        const actualForCompare = (actualRaw === 'inherited') ? 'permitted' : actualRaw;
+        const expected = find(tr)?.status;
+        const actualForCompare = comparable(tr);
 
         const anyMismatch = !!(expected && expected !== actualForCompare);
         const mismatchPermit   = (expected === 'permitted' && actualForCompare === 'restricted');
@@ -319,9 +353,7 @@
 
     // Diagnostics
     const extras = panel.querySelector('#extras');
-    const jsonNames = new Set(Object.keys(data.privileges || {}));
-    const onlyJson = [...jsonNames].filter(x => !pageNames.has(x));
-    const onlyPage = [...pageNames].filter(x => !jsonNames.has(x));
+    const onlyJson = items.filter(i => !matched.has(i)).map(i => i.label);
 
     const fmtList = (arr) =>
       arr.slice(0, 50).map(x => `<code>${esc(x)}</code>`).join(', ') + (arr.length > 50 ? ' …' : '');
@@ -381,14 +413,16 @@
           try {
             const text = String(e.target.result || '');
             const data = isCsv ? csvToCompareData(text, file.name) : JSON.parse(text || '{}');
-            if (!data || typeof data !== 'object') throw new Error('Invalid format');
+            if (!data?.privileges || typeof data.privileges !== 'object') throw new Error('Invalid format');
+            data.fromCsv = isCsv;
 
             // SOURCE lines under top row
             renderSourceLines(doc, panel, data);
 
             // Compare and show filters
             runComparison(doc, panel, data);
-          } catch {
+          } catch (err) {
+            console.error(err);
             alert(isCsv ? 'Invalid CSV file or structure.' : 'Invalid JSON file or structure.');
           }
         };

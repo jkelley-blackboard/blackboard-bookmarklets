@@ -4,7 +4,7 @@
     "description": "Combines Display Entitlements, Role Download and Role Compare in one panel on the Manage Privileges page",
     "path": "bookmarklets/role_privliges_utility/role_privliges_utility.min.bk.js",
     "category": "Role Managers",
-    "lastUpdated": "2026-07-24"
+    "lastUpdated": "2026-12-23"
   },
   {
     "label": "Bb Display Entitlements",
@@ -18,7 +18,7 @@
     "description": "Compares a system or course role with a JSON or Blackboard-native CSV file and highlights mismatches",
     "path": "bookmarklets/role_compare/blackboard_role_compare_bookmarklet.min.bm.js",
     "category": "Role Managers",
-    "lastUpdated": "2026-07-24"
+    "lastUpdated": "2026-12-23"
   },
   {
     "label": "Bb Role Download",

@@ -123,7 +123,9 @@
     addButton("Download JSON", () => {
         const privileges = {};
         readPrivilegeRows().forEach(({ name, status, entitlement }) => {
-            privileges[name] = { status, entitlement };
+            // Some privileges share a name. Add the ID to later ones, so none is lost.
+            const key = name in privileges ? `${name} [${entitlement}]` : name;
+            privileges[key] = { status, entitlement };
         });
 
         const data = {

@@ -30,7 +30,7 @@ This bookmarklet exports the privileges of a Blackboard LMS system role or cours
 
    | Button | File name | Use it to |
    |---|---|---|
-   | **Download JSON** | `bb_<type>_priv_<role>.json` | Compare with Role Compare, or keep a full record |
+   | **Download JSON** | `bb_<type>_priv_<role>.json` | Compare with Role Compare or Role Utility, or keep a full record |
    | **Download CSV (Blackboard Import Format)** | `<role>_privileges.csv` | Import into Blackboard LMS, or compare with Role Compare or Role Utility |
 
 To reload the Manage Privileges page and close the panel, click **Refresh Frame**.
@@ -72,7 +72,7 @@ The file matches the [import and export feature](https://help.anthology.com/blac
 ### Notes & Troubleshooting
 
 - The CSV format has no "inherited" status, so inherited privileges are written as `false`. Review them before you import the file.
-- [Role Utility](../role_privliges_utility/) uses a different JSON layout. To compare there, use the CSV file or a JSON file that Role Utility created.
+- When several privileges share a name, the JSON file adds the entitlement ID to the name of the second and later ones, for example `View Grades [grades.view]`. Versions saved before December 23, 2026 kept only one of them, so replace your bookmark and download the role again if you need a full record.
 - "Click Show All before downloading" means the list is split across pages. Click **Show All**, then run the bookmarklet again.
 - "Go to Admin > Users to manage role privileges" or "Go to the manage privileges of a course or system role" means you're on another page.
 
@@ -93,7 +93,7 @@ role_download/
 
 - The tool runs in the `bb-base-admin-iframe` frame, on `/webapps/blackboard/execute/managePrivileges` with `type=System` or `type=Course`.
 - A privilege's status comes from the icon in its row, and its entitlement ID from the row's checkbox.
-- The JSON file lists privileges by name.
+- The JSON file lists privileges by name, so bookmarks of older Role Compare versions can still read it.
 
 ---
 

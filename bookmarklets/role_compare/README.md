@@ -9,7 +9,7 @@ This bookmarklet compares the privileges of the Blackboard LMS role you have ope
 ## Features
 
 - Compares system roles and course roles on the Manage Privileges page
-- Accepts a JSON file from [Role Download](../role_download/), or a CSV file in Blackboard's own privilege export format
+- Accepts a JSON file from [Role Download](../role_download/) or [Role Utility](../role_privliges_utility/), or a CSV file in Blackboard's own privilege export format
 - Marks each mismatch with a ⚠ icon that explains the difference
 - Filters the page to show only mismatches
 - Lists privileges that are only in the file or only on the page
@@ -27,7 +27,7 @@ This bookmarklet compares the privileges of the Blackboard LMS role you have ope
 
 ## Usage
 
-1. Get a file to compare with: use [Role Download](../role_download/), or the **Export** button on Blackboard's Manage Privileges page.
+1. Get a file to compare with: use [Role Download](../role_download/), [Role Utility](../role_privliges_utility/), or the **Export** button on Blackboard's Manage Privileges page.
 2. In Blackboard LMS, open the **Manage Privileges** page for the role you want to check.
 3. Click **Show All**, so every privilege is on the page.
 4. Click the **Bb Role Compare** bookmark.
@@ -52,10 +52,10 @@ This bookmarklet compares the privileges of the Blackboard LMS role you have ope
 
 ### Notes & Troubleshooting
 
-- Privileges are matched by name, so both sides must be in the same language.
-- An inherited privilege on the page counts as permitted. In a JSON file, an inherited privilege can be marked "Mismatch" even when the role hasn't changed.
-- The CSV format has no "inherited" status. A privilege marked `false` counts as restricted, even if it was inherited.
-- JSON files from [Role Utility](../role_privliges_utility/) use a different layout and don't work here. Use a CSV file, or compare in Role Utility.
+- Privileges are matched by entitlement ID, so the two sides can be in different languages.
+- With a JSON file, inherited counts as permitted on both sides. A change between inherited and permitted isn't marked.
+- The CSV format has no "inherited" status: Blackboard writes an inherited privilege as `false`. With a CSV file, inherited counts as restricted on both sides, so a change between inherited and restricted isn't marked. Use a JSON file to find those changes.
+- If you saved this bookmarklet before December 23, 2026, replace your bookmark. Earlier versions could mark inherited privileges as mismatches when nothing had changed.
 - "Show All is required" means the list is split across pages. Click **Show All** on the page, then run the bookmarklet again.
 - "Go to the manage privileges page" means you're on another page.
 
@@ -76,12 +76,12 @@ role_compare/
 
 - The tool runs in the `bb-base-admin-iframe` frame, on `/webapps/blackboard/execute/managePrivileges` with `type=System` or `type=Course`.
 - The file type is detected from its extension.
+- `indexPrivileges()` reads both JSON layouts: Role Download lists privileges by name, and Role Utility by entitlement ID. An item with no entitlement ID is matched by name.
 
 Ideas for later versions:
 
 - Keep **Select All** in step with the filters, as Role Utility does.
 - Warn when the file's `roleType` doesn't match the page's `type`.
-- Match on the entitlement ID instead of the privilege name, so the language doesn't matter.
 
 ---
 

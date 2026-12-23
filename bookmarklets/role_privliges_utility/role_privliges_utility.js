@@ -398,9 +398,24 @@ javascript:(() => {
     }
   };
 
+  // Key uploaded privileges by entitlement ID, from either JSON layout:
+  //   Role Utility:  { "<entitlement>": { status, name } }
+  //   Role Download: { "<name>": { status, entitlement } }
+  // "Inherited" counts as permitted, as it does on the page.
+  const indexByEntitlement = (privileges) => {
+    const out = Object.create(null);
+    Object.entries(privileges || {}).forEach(([key, v]) => {
+      out[v?.entitlement || key] = { status: v?.status === 'inherited' ? 'permitted' : v?.status };
+    });
+    return out;
+  };
+
   const runComparison = (d, p, j) => {
     const rows = getRows(d);
-    const byEnt = j?.privileges || {};
+    const byEnt = indexByEntitlement(j?.privileges);
+    // The CSV format writes an inherited privilege as false, so read the page the same way for a CSV
+    const comparable = (raw) =>
+      raw === 'inherited' ? (j.fromCsv ? 'restricted' : 'permitted') : raw;
     const pageEnts = new Set();
     let mism = 0, expP = 0, expR = 0;
 
@@ -412,8 +427,7 @@ javascript:(() => {
       pageEnts.add(ent);
 
       const td = tr.querySelector('td:nth-child(2)');
-      const raw = r.status;
-      const actual = raw === 'inherited' ? 'permitted' : raw;
+      const actual = comparable(r.status);
       const expected = byEnt[ent]?.status;
 
       if (expected === 'permitted') expP++;
@@ -454,8 +468,7 @@ javascript:(() => {
           tr.style.display = mode === 'all' ? '' : 'none';
           return;
         }
-        const raw = r.status;
-        const actual = raw === 'inherited' ? 'permitted' : raw;
+        const actual = comparable(r.status);
         const expected = byEnt[r.entitlement]?.status;
 
         const mm = !!(expected && expected !== actual);
@@ -609,6 +622,7 @@ javascript:(() => {
             alert(isCsv ? 'No privilege rows found in CSV.' : 'JSON missing "privileges" object.');
             return;
           }
+          j.fromCsv = isCsv;
           if (!validateRoleType(doc, panel, j)) return;
           try {
             renderSource(doc, panel, j);
