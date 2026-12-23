@@ -69,7 +69,7 @@ bulk_delete_helper/
 - **Grouping:** a checkbox whose value is a primary key (`_123_1`) is a content area; any other value (`ANNOUNCMENTS`, `USERS`, `GROUPS` and so on) is an other material. The Users warning appears when the `USERS` option is selected.
 - **Tested** in the Ultra admin frame on an Original course and with the page opened directly on an Ultra course (2026-11-13).
 - **Attribution:** the one-click approach (select all options, fill the confirmation, let the administrator submit) comes from Bradley Lawton's original bookmarklet. This version adds the page guard, the course confirmation, the option list, Undo and the native panel.
-- Uses the shared `esc()`, `getAdminFrameDocument()`, `getUltraTheme()`, `ensurePanel()` and `addBtn()` helpers from [SHARED_FUNCTIONS.md](../SHARED_FUNCTIONS.md). The panel takes its colors, font and shadow from Ultra's theme tokens, with Ultra's default theme as the fallback.
+- Uses the shared `esc()`, `getAdminFrameDocument()`, `getUltraTheme()`, `ensurePanel()` and `addBtn()` helpers from [SHARED_FUNCTIONS.md](../../SHARED_FUNCTIONS.md). The panel takes its colors, font and shadow from Ultra's theme tokens, with Ultra's default theme as the fallback.
 
 ---
 

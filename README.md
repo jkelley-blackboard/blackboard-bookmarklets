@@ -31,13 +31,16 @@ A **bookmarklet** is a small JavaScript program stored as a browser bookmark. Wh
 
 ## 🗂 Project Structure
 
-Each bookmarklet lives in its own folder and follows a consistent pattern:
+Each bookmarklet has its own folder in [`bookmarklets/`](bookmarklets/) and follows a consistent pattern:
 
 ```
-bookmarklet-name/
-├── bookmarklet-name.js          # Readable source
-├── bookmarklet-name.min.bk.js  # Minified bookmarklet (what the page loads)
-└── README.md                    # Usage instructions for this tool
+bookmarklets/
+└── bookmarklet-name/
+    ├── bookmarklet-name.js          # Readable source
+    ├── bookmarklet-name.min.bk.js   # Minified bookmarklet (what the page loads)
+    └── README.md                    # Usage instructions for this tool
+docs/                                # The live docs page
+scripts/                             # Build and check script
 ```
 
 The live docs page is driven by **`docs/bookmarklets.json`** — a simple registry that maps each tool to its category, label, description, and minified file path. The page fetches and renders this automatically, so the tool listing always stays current.
@@ -51,7 +54,7 @@ Contributions are welcome — new bookmarklets, bug fixes, or improvements to ex
 ### Adding a new bookmarklet
 
 1. Fork the repository and create a new branch.
-2. Create a folder for your tool following the structure above.
+2. In `bookmarklets/`, create a folder for your tool following the structure above.
 3. Write your bookmarklet as readable source. You create the minified version in step 6.
 4. Add a `README.md` in the folder describing what the tool does, which Blackboard page to run it on, and any known limitations.
 5. Add an entry to **`docs/bookmarklets.json`**:
@@ -60,7 +63,7 @@ Contributions are welcome — new bookmarklets, bug fixes, or improvements to ex
 {
   "label": "Bb Your Tool Name",
   "description": "One sentence describing what it does",
-  "path": "your-folder/your-tool.min.bk.js",
+  "path": "bookmarklets/your-folder/your-tool.min.bk.js",
   "category": "Existing or New Category",
   "lastUpdated": "YYYY-MM-DD"
 }

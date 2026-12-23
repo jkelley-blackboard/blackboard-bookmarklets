@@ -18,12 +18,12 @@ const { minify } = require('terser');
 
 const ROOT = path.resolve(__dirname, '..');
 const CATEGORIES = ['Role Managers', 'Enhanced Display', 'Extractors', 'Gradebook Tools', 'Other Tools'];
-const NOT_TOOLS = ['docs', 'scripts', 'node_modules'];
+const TOOLS_DIR = 'bookmarklets';
 const MIN_SUFFIX = /(\.min\.(bk|bm)|_min)\.js$/;
 
 const args = process.argv.slice(2);
 const write = args.includes('--write');
-const only = args.filter(a => !a.startsWith('--')).map(a => a.replace(/[\\/]+$/, ''));
+const only = args.filter(a => !a.startsWith('--')).map(a => path.basename(a));
 
 const problems = [];
 const fail = (where, message) => problems.push(`${where}: ${message}`);
@@ -37,6 +37,7 @@ function checkEntry(entry) {
   if (!entry.description) fail(where, 'description is missing');
   else if (/\.$/.test(entry.description)) fail(where, 'description must not end with a period');
   if (!CATEGORIES.includes(entry.category)) fail(where, `unknown category "${entry.category}"`);
+  if (!new RegExp(`^${TOOLS_DIR}/[^/]+/[^/]+$`).test(entry.path || '')) fail(where, `path must be ${TOOLS_DIR}/<folder>/<file>`);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(entry.lastUpdated || '')) fail(where, 'lastUpdated must be YYYY-MM-DD');
 }
 
@@ -46,7 +47,7 @@ async function checkFile(minPath) {
   if (!fs.existsSync(full(srcPath))) return fail(minPath, `source file ${srcPath} not found`);
 
   const built = 'javascript:' + (await minify(read(srcPath), { compress: true, mangle: true })).code;
-  const folder = minPath.split('/')[0];
+  const folder = minPath.split('/')[1];
   const exists = fs.existsSync(full(minPath));
   if (write && (!only.length || only.includes(folder)) && (!exists || read(minPath).trimEnd() !== built)) {
     fs.writeFileSync(full(minPath), built);
@@ -71,13 +72,13 @@ async function checkFile(minPath) {
   const entries = JSON.parse(read('docs/bookmarklets.json'));
   entries.forEach(checkEntry);
 
-  const listed = new Set(entries.map(e => String(e.path).split('/')[0]));
-  const folders = fs.readdirSync(ROOT, { withFileTypes: true })
-    .filter(d => d.isDirectory() && !/^[._]/.test(d.name) && !NOT_TOOLS.includes(d.name))
+  const listed = new Set(entries.map(e => String(e.path).split('/')[1]));
+  const folders = fs.readdirSync(full(TOOLS_DIR), { withFileTypes: true })
+    .filter(d => d.isDirectory())
     .map(d => d.name);
   folders.forEach(f => {
     if (!listed.has(f)) fail(f, 'not listed in docs/bookmarklets.json');
-    if (!fs.existsSync(full(`${f}/README.md`))) fail(f, 'README.md is missing');
+    if (!fs.existsSync(full(`${TOOLS_DIR}/${f}/README.md`))) fail(f, 'README.md is missing');
   });
   only.filter(f => !folders.includes(f)).forEach(f => fail(f, 'no such tool folder'));
 

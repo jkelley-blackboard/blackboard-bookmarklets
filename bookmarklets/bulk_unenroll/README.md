@@ -72,7 +72,7 @@ bulk_unenroll/
 - **One request at a time**, so a run can be stopped. Closing the panel or rerunning the bookmarklet also stops it after the request in progress.
 - **Tested** on release 4001.7.0 with a system administrator account (2026-12-23): disable, undo, delete, a failed change and the CSV contents. Not yet tested with a narrower admin role, merged courses or enrollments managed by a student information system.
 - **Attribution:** the workflow (find a user, list enrollments by term, choose Disable or Delete) comes from a tool Nate Lison described to the Blackboard community. The code here was written independently.
-- Uses the shared `esc()`, `getUltraTheme()`, `ensurePanel()` and `addBtn()` helpers from [SHARED_FUNCTIONS.md](../SHARED_FUNCTIONS.md).
+- Uses the shared `esc()`, `getUltraTheme()`, `ensurePanel()` and `addBtn()` helpers from [SHARED_FUNCTIONS.md](../../SHARED_FUNCTIONS.md).
 
 ---
 

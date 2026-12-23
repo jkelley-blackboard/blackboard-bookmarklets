@@ -102,10 +102,10 @@ bb_test_extractor/
   - `GET /courses/{id}/gradebook/columns/{columnId}/results/export` returns the results
   - `POST`, then `GET`, `/courses/{id}/questionAnalysis/assessments/{assessmentId}` runs and reads the analysis
 - **Finding tests:** tests and assignments share the handle `resource/x-bb-assessment`. Only assignments have an `assessmentSubtype`. The public gradebook endpoint leaves both fields out.
-- **The one POST** asks Blackboard to run its question analysis, as opening the analysis in the course does. It changes no grades or attempts. It needs the session's XSRF token; see section 7 of [SHARED_FUNCTIONS.md](../SHARED_FUNCTIONS.md).
+- **The one POST** asks Blackboard to run its question analysis, as opening the analysis in the course does. It changes no grades or attempts. It needs the session's XSRF token; see section 7 of [SHARED_FUNCTIONS.md](../../SHARED_FUNCTIONS.md).
 - **Export format:** tab-delimited UTF-16 with quoted fields. The parser keeps tabs, line breaks and doubled quotes inside an answer. The CSV is written as UTF-8 with a byte order mark, so Excel reads accented characters correctly.
 - **Statistics of -99** are Blackboard's marker for "cannot be calculated" and are written as `null`.
-- Uses the shared `esc()`, `getUltraTheme()`, `ensurePanel()`, `addBtn()`, `getXsrfToken()` and `apiWrite()` helpers from [SHARED_FUNCTIONS.md](../SHARED_FUNCTIONS.md).
+- Uses the shared `esc()`, `getUltraTheme()`, `ensurePanel()`, `addBtn()`, `getXsrfToken()` and `apiWrite()` helpers from [SHARED_FUNCTIONS.md](../../SHARED_FUNCTIONS.md).
 
 ---
 

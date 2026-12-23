@@ -298,7 +298,8 @@
                   : `javascript:${encodeURIComponent(trimmed)}`;
 
                 // Build real card
-                const folder   = bm.path.split("/")[0];
+                const toolDir  = bm.path.slice(0, bm.path.lastIndexOf("/"));   // bookmarklets/<folder>
+                const folder   = toolDir.split("/").pop();                     // used for the card's anchor
                 const { card, body } = makeCard(bm.label, folder);
 
                 // Description
@@ -383,7 +384,7 @@
                 readmeBtn.title = "View README";
                 readmeBtn.setAttribute("aria-label", `View README for ${bm.label}`);
                 readmeBtn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>README`;
-                readmeBtn.onclick = () => showReadme(folder, bm.label);
+                readmeBtn.onclick = () => showReadme(toolDir, bm.label);
                 actions.appendChild(readmeBtn);
 
                 body.appendChild(footer);
