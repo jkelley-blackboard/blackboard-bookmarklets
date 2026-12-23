@@ -445,6 +445,101 @@ const apiWrite = async (method, path, token, body) => {
 
 ---
 
+## 8. Reading Lists and Writing CSV Files
+
+Use these versions in new tools. Some existing tools, such as `ultra_roster`, have earlier versions of them.
+
+---
+
+### 8.1 getAll(path, what, keyOf)
+
+**Purpose:** Read every page of a REST API list. A tool that reads only the first page can look correct and still give wrong results on a large course.
+
+**Parameters:**
+
+* `path` *(string)*: path from the site root, for example `/learn/api/public/v1/courses/_1_1/contents?recursive=true`.
+* `what` *(string)*: what is being read, for the error message, for example `course content`.
+* `keyOf` *(function, optional)*: returns a row's unique key. The default is the row's `id`. For course memberships, use `m => m.userId`.
+
+**Returns:** A promise for an array of all the rows, without duplicates. Throws if any request fails.
+
+**Example usage:**
+
+```js
+try {
+  const users = await getAll(`/learn/api/public/v1/courses/${courseId}/users`, 'course roster', m => m.userId);
+  render(users);
+} catch (e) {
+  console.error(e);
+  alert(`⚠ The list is incomplete, so nothing is shown: ${e.message}`);
+}
+```
+
+**Notes:**
+
+* Don't catch the error and carry on with the rows read so far. A partial list looks like a complete one.
+* The largest page size varies by endpoint. Seen so far: 200 for course content and course memberships, 100 for users. The function follows `paging.nextPage` and moves on by the number of rows it received, so a smaller page than it asked for is safe.
+* Only some non-public endpoints return `paging.count`, so don't use it to find the end of a list.
+
+**Code:**
+
+```js
+const getAll = async (path, what, keyOf = x => x.id) => {
+  const rows = new Map();
+  let offset = 0;
+  for (;;) {
+    const r = await fetch(`${location.origin}${path}${path.includes('?') ? '&' : '?'}limit=200&offset=${offset}`, { credentials: 'same-origin' });
+    if (!r.ok) throw new Error(`could not read the ${what} (HTTP ${r.status})`);
+    const d = await r.json();
+    if (!Array.isArray(d.results)) throw new Error(`could not read the ${what} (unexpected reply)`);
+    const before = rows.size;
+    d.results.forEach(x => rows.set(keyOf(x), x));
+    if (!d.paging?.nextPage) return [...rows.values()];
+    if (rows.size === before) throw new Error(`could not read the ${what} (the same page came back twice)`);
+    offset += d.results.length;
+  }
+};
+```
+
+---
+
+### 8.2 csvCell(v) and toCsv(rows)
+
+**Purpose:** Write a CSV file that opens correctly in a spreadsheet and can't run a formula hidden in the data. Names, titles and answers are typed by users, and a spreadsheet runs any value that starts like a formula.
+
+**Parameters:**
+
+* `v`: one value. `null` and `undefined` become an empty cell.
+* `rows` *(array of arrays)*: the header row, then the data rows.
+
+**Returns:** `csvCell()` returns one quoted cell. `toCsv()` returns the text of the whole file.
+
+**Example usage:**
+
+```js
+const csv = toCsv([['Name', 'Score'], ...results.map(r => [r.name, r.score])]);
+const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+```
+
+**Notes:**
+
+* A value that starts with `=`, `+`, `-`, `@`, a tab or a carriage return gets a leading apostrophe. Plain numbers such as `-1` are left alone.
+* The byte order mark at the start makes Excel read the file as UTF-8, so accented names display correctly.
+* Don't use the apostrophe when the file has to match a format that Blackboard imports.
+
+**Code:**
+
+```js
+const csvCell = v => {
+  let s = String(v ?? '');
+  if (/^[=+\-@\t\r]/.test(s) && !/^[+-]?\d*\.?\d+$/.test(s)) s = `'${s}`;
+  return `"${s.replace(/"/g, '""')}"`;
+};
+const toCsv = rows => String.fromCharCode(0xFEFF) + rows.map(r => r.map(csvCell).join(',')).join('\r\n');
+```
+
+---
+
 ### 🧩 Notes
 
 * These functions are safe to include inline in bookmarklets or loaded dynamically from a shared source file.
