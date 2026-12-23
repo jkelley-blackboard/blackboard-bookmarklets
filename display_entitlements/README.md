@@ -15,7 +15,7 @@ The **Display Entitlements** bookmarklet helps Blackboard administrators quickly
 
 ## Installation
 1. Open the hosted index page https://jkelley-blackboard.github.io/blackboard-bookmarklets
-2. Find **Display Entitlements** under the **Roles & Entitlements Tools** section.  
+2. Find **Bb Display Entitlements** under the **Enhanced Display** section.
 3. Drag the button to your browser's bookmarks bar (or create a new bookmark with the bookmarklet code).
 
 ---

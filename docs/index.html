@@ -8,7 +8,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,300;0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&family=Wittgenstein:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="groovy_index.css?v=2">
-  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <!-- Pinned: the browser refuses the file if it doesn't match the hash. Update the version and hash together. -->
+  <script src="https://cdn.jsdelivr.net/npm/marked@15.0.12/marked.min.js" integrity="sha384-948ahk4ZmxYVYOc+rxN1H2gM1EJ2Duhp7uHtZ4WSLkV4Vtx5MUqnV+l7u9B+jFv+" crossorigin="anonymous"></script>
 </head>
 <body>
 
@@ -40,6 +41,10 @@
         <ul class="whats-new-list">
           <li>
             <time datetime="2026-12-23">23 Dec 2026</time>
+            <div><span class="whats-new-tag whats-new-tag--fix">Fixed</span> <strong>Bb Analytics IDs</strong> now highlights elements inside page frames, such as Original experience pages shown in Ultra. Earlier versions skipped them without saying so. <strong>If you saved it before today, replace your bookmark.</strong></div>
+          </li>
+          <li>
+            <time datetime="2026-12-23">23 Dec 2026</time>
             <div><span class="whats-new-tag whats-new-tag--fix">Fixed</span> <strong>Bb Building Blocks Compare</strong> now treats uploaded files as untrusted. <strong>If you saved it before today, replace your bookmark</strong>, and only compare files from people you trust.</div>
           </li>
           <li>
@@ -53,10 +58,6 @@
           <li>
             <time datetime="2026-12-23">23 Dec 2026</time>
             <div><span class="whats-new-tag">New</span> <strong>Bb Bulk Unenroll</strong> finds a user, lists all of their course enrollments by term, and disables or deletes the ones you select. Disable keeps grades and can be undone from the panel. <strong>⚠ Delete permanently removes the enrollment with its grades and attempts</strong>, so it asks you to type a confirmation first. Based on an idea by Nate Lison.</div>
-          </li>
-          <li>
-            <time datetime="2026-11-13">13 Nov 2026</time>
-            <div><span class="whats-new-tag">New</span> <strong>Bb Bulk Delete Helper</strong> prepares a course's Bulk Delete page in one click, selecting every option and filling in the confirmation, then shows the course and the selected options so you can review them before submitting. Based on a bookmarklet by Bradley Lawton.</div>
           </li>
         </ul>
       </section>

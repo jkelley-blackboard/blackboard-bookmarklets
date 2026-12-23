@@ -16,7 +16,6 @@
  * References:
  * - Basic Authentication with REST: https://blackboard.github.io/rest-apis/learn/getting-started/basic-authentication
  * - Building Blocks and REST APIs overview: https://help.blackboard.com/Learn/Administrator/SaaS/Integrations/Compare_Building_Blocks_and_Rest
- * - IH children endpoint examples (Postman): https://www.postman.com/insead-apis/higher-ed-rest-apis/request/fgxfzq1/blackboard-get-node-children
  */
 (function(){
   const START_NODE_ID = "_1_1"; // Fixed starting nodeId per requirements

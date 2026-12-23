@@ -1,36 +1,41 @@
-# Blackboard Role Download Bookmarklet
+# Role Download Bookmarklet
 
-This bookmarklet allows Blackboard administrators to **export role privileges** for both **System Roles** and **Course Roles**, as a JSON file (for use with the [Role Compare](../role_compare/) / [Role Privileges Utility](../role_privliges_utility/) bookmarklets) or as a CSV file in Blackboard's own native Manage Privileges import/export format.
+This bookmarklet exports the privileges of a Blackboard LMS system role or course role. Download a JSON file to compare roles later with [Role Compare](../role_compare/), or a CSV file that you can import into Blackboard LMS to copy the role. It only reads data.
 
 ---
 
-## Supported Pages
+## Features
 
-| Role Type      | URL |
-|----------------|-----|
-| **System Role** | `/webapps/blackboard/execute/managePrivileges?type=System` |
-| **Course Role** | `/webapps/blackboard/execute/managePrivileges?type=Course` |
+- Exports system roles and course roles from the Manage Privileges page
+- Downloads JSON with each privilege's status and entitlement ID
+- Downloads CSV in the format of Blackboard's own privilege import and export
+- Records the role, site, Blackboard LMS version and time in the JSON file
 
-The bookmarklet **verifies the page type** and will show a warning if used on the wrong page.
+---
+
+## Installation
+
+1. Open the [bookmarklets page](https://jkelley-blackboard.github.io/blackboard-bookmarklets).
+2. Find **Bb Role Download** under **Role Managers**.
+3. Drag its green button to your browser's bookmarks bar, or use **Copy code** and paste it as a new bookmark's URL.
 
 ---
 
 ## Usage
 
-1. Copy the bookmarklet code from `blackboard_role_download_bookmarklet.js`.
-2. Create a new browser bookmark:
-   - **Name:** `BB Download Privileges`
-   - **URL:** Paste the code.
-3. Navigate to the correct **Manage Privileges** page in Blackboard.
-4. Ensure **all privileges are displayed** (no pagination warning).
-5. Click **Download JSON** or **Download CSV (Blackboard Import Format)** in the floating panel.
-6. Save the generated file.
+1. In Blackboard LMS, open the **Manage Privileges** page for a system role or course role.
+2. Click **Show All**, so every privilege is on the page.
+3. Click the **Bb Role Download** bookmark.
+4. Click the button for the file you need:
 
----
+   | Button | File name | Use it to |
+   |---|---|---|
+   | **Download JSON** | `bb_<type>_priv_<role>.json` | Compare with Role Compare, or keep a full record |
+   | **Download CSV (Blackboard Import Format)** | `<role>_privileges.csv` | Import into Blackboard LMS, or compare with Role Compare or Role Utility |
 
-## JSON Output
+To reload the Manage Privileges page and close the panel, click **Refresh Frame**.
 
-Example:
+### JSON format
 
 ```json
 {
@@ -54,13 +59,9 @@ Example:
 }
 ```
 
-This JSON is the format consumed by [Role Compare](../role_compare/) and [Role Privileges Utility](../role_privliges_utility/) for uploading/comparing against a page.
+### CSV format
 
----
-
-## CSV Output (Blackboard Import Format)
-
-Blackboard added a native **import and export privileges** feature for System and Course roles in the [December 2025 release](https://help.anthology.com/blackboard/administrator/en/whats-new/2025-archived-release-notes/december-2025-release-notes--4000-4-.html#import-and-export-privileges-for-system-and-course-roles). The **Download CSV** button produces a file in that exact format — 3 columns, UTF-8 BOM, `true`/`false` permitted flags — so it can be fed straight back into Blackboard's own **Import** feature on the Manage Privileges page to clone or bulk-set a role, in addition to being usable for this tool's own compare workflow.
+The file matches the [import and export feature](https://help.anthology.com/blackboard/administrator/en/whats-new/2025-archived-release-notes/december-2025-release-notes--4000-4-.html#import-and-export-privileges-for-system-and-course-roles) that Blackboard added to the Manage Privileges page in December 2025:
 
 ```
 "Privileges","Permitted","Entitlement ID"
@@ -68,4 +69,38 @@ Blackboard added a native **import and export privileges** feature for System an
 "View Grades","false","grades.view"
 ```
 
-The file is named `<Role Name>_privileges.csv`, matching Blackboard's own export naming. Note that the native format has no "inherited" state — only `true`/`false` — so inherited privileges are written out as `false`.
+### Notes & Troubleshooting
+
+- The CSV format has no "inherited" status, so inherited privileges are written as `false`. Review them before you import the file.
+- [Role Utility](../role_privliges_utility/) uses a different JSON layout. To compare there, use the CSV file or a JSON file that Role Utility created.
+- "Click Show All before downloading" means the list is split across pages. Click **Show All**, then run the bookmarklet again.
+- "Go to Admin > Users to manage role privileges" or "Go to the manage privileges of a course or system role" means you're on another page.
+
+---
+
+## File Structure
+
+```
+role_download/
+├── blackboard_role_download_bookmarklet.js          # Readable source
+├── blackboard_role_download_bookmarklet.min.bm.js   # Minified bookmarklet
+└── README.md                                        # This file
+```
+
+---
+
+## Development / Implementation Notes
+
+- The tool runs in the `bb-base-admin-iframe` frame, on `/webapps/blackboard/execute/managePrivileges` with `type=System` or `type=Course`.
+- A privilege's status comes from the icon in its row, and its entitlement ID from the row's checkbox.
+- The JSON file lists privileges by name.
+
+---
+
+## Security & Disclaimer
+
+This bookmarklet is **experimental** and provided **as-is**, without warranty or official support. Use at your own risk. It is intended for **Blackboard LMS** (SaaS/Ultra) environments and may not be compatible with older or heavily customized Blackboard installations.
+
+If you plan to share this tool with other administrators or instructors, consider reviewing your institution's policy for deploying custom scripts and tools.
+
+---

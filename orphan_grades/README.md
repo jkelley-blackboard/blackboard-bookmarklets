@@ -19,14 +19,14 @@ The **Orphan Grade Column Scanner** helps Blackboard administrators and instruct
 
 ## Installation
 1. Open the hosted index page https://jkelley-blackboard.github.io/blackboard-bookmarklets
-2. Find **Orphan Grade Column Scanner** under the **Gradebook Tools** section.
+2. Find **Bb Orphaned Grades** under the **Gradebook Tools** section.
 3. Drag the button to your browser's bookmarks bar (or create a new bookmark and paste the bookmarklet code as the URL).
 
 ---
 
 ## Usage
 1. Log into Blackboard and navigate to any page inside a course (the gradebook, course content, or any page with the course ID in the URL).
-2. Click the **Orphan Grade Column Scanner** bookmarklet from your bookmarks bar.
+2. Click the **Bb Orphaned Grades** bookmarklet in your bookmarks bar.
 3. A loading panel appears immediately in the top-right corner of the page.
 4. Results populate within a few seconds. Three sections are shown:
 

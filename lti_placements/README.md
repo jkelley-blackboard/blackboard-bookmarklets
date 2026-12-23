@@ -1,69 +1,82 @@
-# LTI Placements Viewer
+# LTI Placements Export Bookmarklet
 
-Displays all LTI placements registered on a Blackboard LMS instance, grouped by domain, with live search, filtering, and CSV export.
+This bookmarklet lists every LTI placement registered on a Blackboard LMS system, grouped by domain. You can search and filter the list, open a placement's edit page, and export what you see as a CSV file. It only reads data.
+
+---
+
+## Features
+
+- Lists all placements, however many there are, grouped by registered domain
+- Shows each placement's icon, name, description, launch URL, type, availability, and student and grading flags
+- Links each placement to its edit page in the admin console
+- Marks each domain and placement as LTI 1.3 or LTI 1.1
+- Filters by text, type, status and LTI version
+- Exports the filtered list as a CSV file
+
+---
+
+## Installation
+
+1. Open the [bookmarklets page](https://jkelley-blackboard.github.io/blackboard-bookmarklets).
+2. Find **Bb LTI Placements Export** under **Extractors**.
+3. Drag its green button to your browser's bookmarks bar, or use **Copy code** and paste it as a new bookmark's URL.
 
 ---
 
 ## Usage
 
-Run from any Blackboard page while logged in as an administrator. No specific page is required — the bookmarklet calls the REST API using your existing session.
+Your role needs access to **System Admin > Integrations > LTI Tool Providers**.
 
-Click the bookmarklet to open the panel. Click it again (or press **Escape**) to close it.
+1. Sign in to Blackboard LMS as an administrator. Any page works.
+2. Click the **Bb LTI Placements Export** bookmark.
+3. Narrow the list with the filters:
 
----
+   | Filter | What it does |
+   |---|---|
+   | Search | Matches the placement name, description, URL and domain name |
+   | Type | Shows one placement type, from the types on your system |
+   | Status | Shows available or unavailable placements |
+   | LTI version | Shows LTI 1.3 or LTI 1.1 |
 
-## What It Shows
+4. To edit a placement, click its name.
+5. To export the filtered list, click **⬇ CSV**.
+6. To close the panel, press **Escape** or click the bookmark again.
 
-Placements are grouped by their registered domain (e.g. "Microsoft Teams for Learn Ultra", "Extensions-stage"). Each group shows:
+The CSV file has these columns: `Domain, Primary Domain, LTI Version, Name, Type, Available, Allow Students, Allow Grading, URL, Description, Edit Link, Icon URL`.
 
-- **Placement icon** (if the tool provider registered one) and **name**, linked directly to the placement's edit page in the Original admin console (`.../execute/blti/modifyPlacement?cmd=edit&placementId=...&domainConfigId=...`)
-- **LTI version badge:** LTI 1.3 (green) or LTI 1.1 (amber), shown on the domain header and each placement
-- Description (if present)
-- **Launch URL**
-- **Type** — e.g. Application, Administrator, UltraUI, System, CourseNavigation
-- **Availability** — whether the placement is currently available
-- **Students / Grading** flags where applicable
+### Notes & Troubleshooting
 
----
-
-## Filtering
-
-- **Search** — filters across placement name, description, URL, and domain name
-- **Type** — dropdown populated from the types present on the system
-- **Status** — Available or Unavailable
-- **LTI version:** LTI 1.3 or LTI 1.1. Version is determined per domain: the REST API has no version field, so a domain with a `clientId` (and its JWKS URL or public key) is treated as 1.3, everything else as 1.1
+- The LTI version is worked out from the domain, because the REST API doesn't return it. A domain with a client ID, JWKS URL or public key counts as 1.3, and everything else as 1.1.
+- In the CSV file, a value that a spreadsheet could run as a formula starts with an apostrophe.
 
 ---
 
-## CSV Export
+## File Structure
 
-The **⬇ CSV** button downloads the current filtered view as a dated CSV file with columns:
-
-`Domain, Primary Domain, LTI Version, Name, Type, Available, Allow Students, Allow Grading, URL, Description, Edit Link, Icon URL`
+```
+lti_placements/
+├── lti_placements_bookmarklet.js          # Readable source
+├── lti_placements_bookmarklet.min.bk.js   # Minified bookmarklet
+└── README.md                              # This file
+```
 
 ---
 
-## API Endpoints Used
+## Development / Implementation Notes
 
-Both calls use your active browser session — no API key or token required.
+Both requests use your current session, and the tool follows every page of results.
 
-| Endpoint | Purpose |
+| Endpoint | Used for |
 |---|---|
 | `GET /learn/api/public/v1/lti/placements` | All registered placements |
-| `GET /learn/api/public/v1/lti/domains` | Domain names and metadata for group headers |
-
-Results are paginated automatically — all placements are retrieved regardless of how many there are.
+| `GET /learn/api/public/v1/lti/domains` | Domain names and details for the group headers |
 
 ---
 
-## Requirements
+## Security & Disclaimer
 
-- Logged in to Blackboard LMS as an administrator
-- Entitlement to access LTI Tool Providers (`System Admin > Integrations > LTI Tool Providers`)
+This bookmarklet is **experimental** and provided **as-is**, without warranty or official support. Use at your own risk. It is intended for **Blackboard LMS** (SaaS/Ultra) environments and may not be compatible with older or heavily customized Blackboard installations.
+
+If you plan to share this tool with other administrators or instructors, consider reviewing your institution's policy for deploying custom scripts and tools.
 
 ---
-
-## Notes
-
-- Read-only — no data is modified
-- Re-running the bookmarklet on the same page toggles the panel closed

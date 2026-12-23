@@ -1,69 +1,58 @@
-# Role Privileges Utility (Bookmarklet)
+# Role Utility Bookmarklet
 
-A lightweight admin helper for Blackboard’s **Manage Privileges** page.
-
-## What it does
-
-- Displays an on-page **control panel**.
-- **Toggles** entitlement codes beside each privilege name.
-- **Exports** the current privileges to a **pretty‑printed JSON** file, or to a **CSV** file in Blackboard's native Manage Privileges import/export format.
-- **Uploads** a JSON or CSV file to **compare**, flags mismatches with ⚠, and provides quick **filters**.
-- Keeps **Select‑All** behavior scoped to **visible rows** when filters are active.
-
-> ✅ Built specifically for the **Manage Privileges** page with **Show All** enabled.
+This bookmarklet combines three tools in one panel on the Blackboard LMS **Manage Privileges** page: it shows entitlement IDs, downloads a role's privileges, and compares the role with a file you downloaded earlier. It doesn't change any privileges.
 
 ---
 
-## Known isssues
+## Features
 
-- **Mult-select checkboxes are disabled** when filters are applied.
-  This was to avoid mistakenly checking hidden rows.  Fix TBD.
-
----
-
-## Requirements
-
-- **Page**: URL contains `/webapps/blackboard/execute/managePrivileges`
-- **Show All**: The page must be opened with `showAll=true` (click the **Show All** button first).
-- **DOM scope**: Data rows are read **strictly** from:
-  ```html
-  <tbody id="listContainer_databody"> … </tbody>
-  ```
+- Shows or hides the entitlement ID next to each privilege
+- Downloads the role's privileges as JSON, or as CSV in Blackboard's own import and export format
+- Compares the role with a JSON or CSV file, and marks each mismatch with a ⚠ icon
+- Filters the page to show only mismatches
+- Limits **Select All** to the visible rows while a filter is active
+- Stops a comparison if a JSON file is for a different role type than the page
+- Shows the site, role type, role and Blackboard LMS version in the panel
 
 ---
 
-## Design Notes
+## Installation
 
-- **Single source of truth**: All row data (entitlement, name, status) is parsed by a single function `readRow(tr)`.
-- **Name extraction** ignores the entitlement pill injected by this tool to keep JSON clean.
-- **Timestamp** in `source.timestamp` always uses `new Date().toISOString()` at download time.
-- **Pretty JSON**: Saved with 2‑space indentation and a trailing newline.
-- **PAGE CONTEXT** (host, roleType, role, bbVersion) is rendered **at the top of the panel** when it opens.
-- **Download flow**: Does **not** render any extra details in the panel.
-- **No validation** of uploaded entitlement key format—keys are compared as-is.
-
----
+1. Open the [bookmarklets page](https://jkelley-blackboard.github.io/blackboard-bookmarklets).
+2. Find **Bb Role Utility** under **Role Managers**.
+3. Drag its green button to your browser's bookmarks bar, or use **Copy code** and paste it as a new bookmark's URL.
 
 ---
 
 ## Usage
 
-1. Go to **System Admin → Manage Privileges**.
-2. Click **Show All** (required).
-3. Click your **Role Privileges Utility** bookmarklet.
-4. Use the panel:
-   - **Toggle Entitlements**: show/hide entitlement code pills next to names.
-   - **Download JSON**: saves `bb_role_{type}_{role}_{timestamp}.json`, pretty‑printed.
-   - **Download CSV (Blackboard Import Format)**: saves `{role}_privileges.csv`, matching Blackboard's own native Manage Privileges import/export format so it can be re-imported into Blackboard directly.
-   - **Upload JSON / CSV (Compare)**: choose a prior JSON export, or a native Blackboard CSV export, to flag differences. Format is detected automatically by file extension.
-   - **Filters**: `Mismatch`, `Permit` (expected permitted but actual restricted), `Restrict` (expected restricted but actual permitted), `Show All`.
-   - **Refresh Page**: reloads the framed content.
+1. In Blackboard LMS, open the **Manage Privileges** page for a system role or course role.
+2. Click **Show All**, so every privilege is on the page.
+3. Click the **Bb Role Utility** bookmark.
+4. Choose what to do:
 
----
+   | Button | What it does |
+   |---|---|
+   | **Toggle Entitlements** | Shows or hides the entitlement IDs |
+   | **Download JSON** | Saves `bb_role_<type>_<role>_<timestamp>.json` |
+   | **Download CSV (Blackboard Import Format)** | Saves `<role>_privileges.csv`, which you can import into Blackboard LMS |
+   | **Upload JSON / CSV (Compare)** | Compares the page with a file and marks the differences |
+   | **Refresh Page** | Reloads the page |
 
-## CSV Support (Blackboard Import Format)
+5. After a comparison, narrow the list with the filter buttons:
 
-Blackboard added a native **import and export privileges** feature for System and Course roles in the [December 2025 release](https://help.anthology.com/blackboard/administrator/en/whats-new/2025-archived-release-notes/december-2025-release-notes--4000-4-.html#import-and-export-privileges-for-system-and-course-roles). Its format is a simple 3-column CSV:
+   | Filter | Shows |
+   |---|---|
+   | **Mismatch** | All differences |
+   | **Permit** | Permitted in the file, restricted on the page |
+   | **Restrict** | Restricted in the file, permitted on the page |
+   | **Show All** | Every privilege, and returns **Select All** to normal |
+
+The panel also lists privileges that are only in the file or only on the page.
+
+### CSV format
+
+The CSV file matches the [import and export feature](https://help.anthology.com/blackboard/administrator/en/whats-new/2025-archived-release-notes/december-2025-release-notes--4000-4-.html#import-and-export-privileges-for-system-and-course-roles) that Blackboard added to the Manage Privileges page in December 2025:
 
 ```
 "Privileges","Permitted","Entitlement ID"
@@ -71,91 +60,62 @@ Blackboard added a native **import and export privileges** feature for System an
 "View Grades","false","grades.view"
 ```
 
-- **Download CSV** produces this exact format (UTF-8 BOM, `true`/`false`, quoted fields), so the file can be fed straight back into Blackboard's own **Import** feature to clone or bulk-set a role — not just used by this tool.
-- **Upload (Compare)** accepts this format as an alternative to the tool's own JSON. Since the native format has no "inherited" state, any row with `Permitted=false` is treated as **restricted** for comparison purposes, even if the page shows it as inherited.
-- Comparison for CSV uploads matches by **Entitlement ID**, same as JSON uploads.
-
----
-
-## JSON Structure
+### JSON format
 
 ```json
 {
   "source": {
-    "roleType": "System|Course|Organization|Support|…",
-    "bbDeployment": "your.blackboard.host",
-    "role": "Exact role name from page title",
+    "roleType": "System",
+    "bbDeployment": "university.blackboard.com",
+    "role": "Administrator",
     "timestamp": "2025-09-28T21:39:14.123Z",
-    "bbVersion": "… (if detected)"
+    "bbVersion": "3900.125.0-rel.36"
   },
   "privileges": {
-    "some.entitlement.KEY": {
-      "status": "permitted|restricted|inherited",
-      "name": "UI label of the privilege"
+    "course.manage": {
+      "status": "permitted",
+      "name": "Manage Courses"
     }
   }
 }
 ```
 
-- During **comparison**, `inherited` is treated as **permitted** for the purpose of mismatch detection.
+A privilege's `status` is `permitted`, `restricted` or `inherited`.
+
+### Notes & Troubleshooting
+
+- JSON files from [Role Download](../role_download/) use a different layout and don't work here. Use a CSV file, or a JSON file that this tool created.
+- An inherited privilege on the page counts as permitted. In a JSON file, an inherited privilege can be marked as a mismatch even when the role hasn't changed.
+- The CSV format has no "inherited" status. Inherited privileges are written as `false`, and `false` counts as restricted in a comparison.
+- "Go to the manage privileges page" means you're on another page.
+- "Show All is required" means the list is split across pages. Click **Show All** on the page, then run the bookmarklet again.
+- If an upload is rejected, check that the JSON file has a `privileges` object, or that the CSV file has at least one row of data.
 
 ---
 
-## Comparison Logic
+## File Structure
 
-For each entitlement on the page:
-
-- **Actual**: determined from the page row (icons/labels).
-- **Expected**: taken from the uploaded JSON’s `privileges[entitlement].status`.
-- A **mismatch** is counted when **expected ≠ actual**, after mapping `inherited → permitted`.
-
-Additional diagnostics:
-
-- **In JSON but not on page**: entitlements present in your file but absent on the current page.
-- **On page but not in JSON**: entitlements on the page not found in your file.
-
-Filters:
-
-- **Mismatch**: only rows with differences.
-- **Permit**: rows where the file expects **permitted** but page shows **restricted**.
-- **Restrict**: rows where the file expects **restricted** but page shows **permitted**.
-- **Show All**: show everything and restore default Select‑All behavior.
-
-**Select‑All behavior**:
-
-- When a filter is active, Select‑All toggles **only visible rows**.
-- When you click **Show All**, Select‑All returns to **normal** behavior.
+```
+role_privliges_utility/
+├── role_privliges_utility.js          # Readable source
+├── role_privliges_utility.min.bk.js   # Minified bookmarklet
+└── README.md                          # This file
+```
 
 ---
 
-## Troubleshooting
+## Development / Implementation Notes
 
-- **“Go to the manage privileges page”**  
-  You’re not on the correct URL. Navigate to the Manage Privileges page.
-
-- **“Show All is required”**  
-  Click **Show All** on the page, then run the bookmarklet again.
-
-- **No entitlement pills appear**  
-  Ensure you’re on the correct page, **Show All** is enabled, and rows exist under `#listContainer_databody`.
-
-- **Download works but names look wrong**  
-  The script strips out the injected entitlement pill from `<th>` when capturing the name. If you still see issues, the page markup may differ; file an issue with example HTML.
-
-- **Upload JSON / CSV (Compare) does nothing**  
-  Make sure the uploaded file contains a top-level `privileges` object (JSON) or at least one valid data row (CSV). Role type mismatches (e.g., comparing a Course-role JSON on a System-role page) will show a warning and stop.
+- The tool runs on `/webapps/blackboard/execute/managePrivileges` with `showAll=true`, and reads rows only from `tbody#listContainer_databody`.
+- One function, `readRow(tr)`, reads the entitlement, name and status from each row. It ignores the entitlement IDs that the tool adds to the page.
+- Privileges are matched by entitlement ID. The tool doesn't check the format of the IDs in an uploaded file.
 
 ---
 
-## Security & Privacy
+## Security & Disclaimer
 
-- All operations are **client‑side** (runs in your browser on the admin page).
-- No data is sent to external services.
-- Downloaded files are generated in memory.
+This bookmarklet is **experimental** and provided **as-is**, without warranty or official support. Use at your own risk. It is intended for **Blackboard LMS** (SaaS/Ultra) environments and may not be compatible with older or heavily customized Blackboard installations.
+
+If you plan to share this tool with other administrators or instructors, consider reviewing your institution's policy for deploying custom scripts and tools.
 
 ---
-
-
-### Minification
-
-This script was minified using https://www.uglifyjs.net/.

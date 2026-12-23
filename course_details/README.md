@@ -1,103 +1,76 @@
-# Blackboard Course Info Bookmarklet
+# Course Details Bookmarklet
 
-This bookmarklet provides a lightweight way to fetch and view REST API data for courses directly from the **Admin > Courses > Courses** page in Blackboard LMS.  
-It overlays small 🛈 icons next to each listed course, allowing you to quickly inspect or copy key details (e.g., ID, UUID, Ultra status, term, availability).
-
----
-
-## 🧩 Features
-
-- Works directly within the **Admin > Courses > Courses** interface  
-- Adds a small 🛈 icon beside each Course ID  
-- Hover over the icon to fetch full REST API data for the course  
-- Click the icon to copy all course details to your clipboard  
-- Displays key information including:
-  - `id` (primary key)
-  - `uuid`
-  - `externalId`
-  - `courseId`
-  - `name`, `description`
-  - `ultraStatus`, `termId`, `availability`, `enrollment`
-  - `created`, `modified`
-  - `externalAccessUrl`
-- Includes a “Clear Icons” button to remove injected elements
-- Caches results per page to reduce duplicate API calls
+This bookmarklet adds a 🛈 icon next to each course on the **Admin > Courses > Courses** page in Blackboard LMS. Hover over an icon to see details the list doesn't show, such as the course's UUID, Ultra status and term, or click it to copy them. It only reads data.
 
 ---
 
-## ⚙️ How to Install
+## Features
 
-1. Copy the full one-line bookmarklet code from this repository (see `courseInfoBookmarklet.js` or below).  
-2. In Chrome:
-   - Open **Bookmarks Manager** → **Add New Bookmark**
-   - Name it e.g. `Course Info 🛈`
-   - Paste the code into the **URL** field  
-3. Save it.
+- Adds a 🛈 icon beside each Course ID on the page
+- Loads a course's details when you hover over its icon
+- Copies the details to the clipboard when you click the icon
+- Remembers the details it has loaded, so hovering again doesn't repeat the request
+- Removes the icons with a **Clear Icons** button
 
----
+Each icon shows:
 
-## ▶️ How to Use
-
-1. Log in to Blackboard LMS as an administrator.  
-2. Navigate to **Admin Panel → Courses → Courses**.  
-3. Click your **Course Info 🛈** bookmark.  
-4. Wait a moment for the 🛈 icons to appear next to each Course ID.  
-5. Hover over an icon to load course details via the REST API.  
-6. Click the icon to copy those details to the clipboard.  
-7. Use the **Clear Icons** button (top right) to remove icons and reset cache.
+| Group | Details |
+|---|---|
+| Identifiers | Course ID, external ID, primary key, UUID |
+| Description | Name, description, organization or course |
+| Settings | Ultra status, term ID, availability and duration, enrollment type, guests, observers, closed when complete, forced locale |
+| Dates and link | Created, modified, external access URL |
 
 ---
 
-## 🔍 REST API Endpoint
+## Installation
 
-The bookmarklet calls:
+1. Open the [bookmarklets page](https://jkelley-blackboard.github.io/blackboard-bookmarklets).
+2. Find **Bb Course Details** under **Enhanced Display**.
+3. Drag its green button to your browser's bookmarks bar, or use **Copy code** and paste it as a new bookmark's URL.
+
+---
+
+## Usage
+
+1. Sign in to Blackboard LMS as an administrator.
+2. Go to **Admin > Courses > Courses** and search for the courses you want.
+3. Click the **Bb Course Details** bookmark. A 🛈 icon appears next to each Course ID.
+4. Hover over an icon to load that course's details.
+5. To copy the details, click the icon. It changes to ✅ for a moment.
+6. To remove the icons, click **Clear Icons** at the top right.
+
+### Notes & Troubleshooting
+
+- The icons are added only to the courses on the current page. After you move to another page of results, run the bookmarklet again.
+- "iframe not found" or "only works on /webapps/blackboard/execute/courseManager" means you're on another page. Go to **Admin > Courses > Courses**.
+- "No course links found" means the list is empty. Search for a course first.
+- "Error fetching course info" means the request failed. Check that you're still signed in and that your role can view the course.
+
+---
+
+## File Structure
 
 ```
-
-/learn/api/public/v3/courses/courseId:{COURSE_ID}
-
-```
-
-and requests these fields:
-
-```
-
-id, uuid, externalId, courseId, name, description, created, modified,
-ultraStatus, organization, allowGuests, allowObservers, closedComplete,
-termId, availability, enrollment, locale, externalAccessUrl
-
+course_details/
+├── course_details_bookmarklet.js          # Readable source
+├── course_details_bookmarklet.min.bk.js   # Minified bookmarklet
+└── README.md                              # This file
 ```
 
 ---
 
-## 🧱 Technical Notes
+## Development / Implementation Notes
 
-- Works within the `bb-base-admin-iframe` context  
-- Requires access to the public REST API (`/learn/api/public/v3`)  
-- Non-destructive — read-only API calls only  
-- Tested in Chrome, compatible with current Learn SaaS builds  
-- Includes error handling for missing iframe, invalid page, or blocked fetch
+- The tool runs in the `bb-base-admin-iframe` frame.
+- Details come from `GET /learn/api/public/v3/courses/courseId:{courseId}`, using your current session.
 
 ---
 
-## 🧹 Clearing Injected Elements
+## Security & Disclaimer
 
-Click the “**Clear Icons**” button at the top-right corner of the iframe to:
-- Remove all 🛈 icons  
-- Clear the cache  
-- Remove the cleanup button itself
+This bookmarklet is **experimental** and provided **as-is**, without warranty or official support. Use at your own risk. It is intended for **Blackboard LMS** (SaaS/Ultra) environments and may not be compatible with older or heavily customized Blackboard installations.
 
----
-
-## ⚠️ Limitations
-
-- Must be run on the `/webapps/blackboard/execute/courseManager` page  
-- Requires appropriate admin REST API access  
-- Doesn’t paginate across multiple result pages (each page run separately)
+If you plan to share this tool with other administrators or instructors, consider reviewing your institution's policy for deploying custom scripts and tools.
 
 ---
-
-## 📄 License
-
-This software is provided as-is, without warranty or support of any kind. Blackboard retains all rights. Use at your own risk.
-
