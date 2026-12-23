@@ -53,6 +53,7 @@ Generates a full, print-ready course roster overlay for any Blackboard LMS Ultra
 
 - The bookmarklet must be run from within a course — it reads the course ID from the URL.
 - Only reads data; it does not modify any Blackboard LMS records.
+- Bookmarks saved before December 23, 2026 could leave users out of the roster in large courses. Replace them with the current version.
 - For large courses, allow a few seconds for all API calls to complete.
 - If the overlay appears unstyled, the page may not have fully loaded its MUI stylesheet — refresh and try again.
 
@@ -72,7 +73,7 @@ ultra_roster/
 ## Development / Implementation Notes
 
 - **Async IIFE**: Uses `(async function () { 'use strict'; })()` instead of the standard sync IIFE because the bookmarklet makes multiple `await fetch()` calls.
-- **Concurrent fetches**: All three API calls (`/courses/{id}`, `/courseRoles`, `/courses/{id}/users`) are issued in parallel via `Promise.all()`. Enrollment date is read from `item.created` on the enrollment record — no additional fetch required.
+- **Concurrent fetches**: All three API calls (`/courses/{id}`, `/courseRoles`, `/courses/{id}/users`) are issued in parallel via `Promise.all()`. Users and roles are read 200 at a time until there are no more pages. Enrollment date is read from `item.created` on the enrollment record — no additional fetch required.
 - **HTML sanitization**: All API-sourced values are passed through `esc()` before insertion into `innerHTML` to prevent XSS.
 - **Native MUI styling**: Rather than duplicating Blackboard LMS's CSS, the overlay uses stable MUI class names (`MuiTable-root`, `MuiTableHead-root`, `MuiTableBody-root`, `MuiTableRow-root`, `MuiTableCell-root MuiTableCell-head/body MuiTableCell-sizeMedium`, `MuiAvatar-root MuiAvatar-circular`) that are already loaded on every Ultra page. Sticky headers, row hover, truncation, and frozen columns are added via a minimal scoped `<style>` block using utility classes (`bb-s0`, `bb-s1`, `bb-trunc`).
 - **Frozen columns**: Avatar (`bb-s0`, `left:0`) and Name (`bb-s1`, `left:52px`) use `position:sticky` so they remain anchored during horizontal scroll. A subtle `box-shadow` on the Name column marks the freeze boundary. Corner header cells are promoted to `z-index:3` to sit above both the sticky top headers and the sticky left columns.

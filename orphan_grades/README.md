@@ -41,6 +41,9 @@ The **Orphan Grade Column Scanner** helps Blackboard administrators and instruct
 ### Notes & Troubleshooting
 - The bookmarklet reads the course ID from the URL. If the URL does not contain a Blackboard course ID, you will see: `"Navigate to a Blackboard course page first."`
 - You must be logged into Blackboard in the same browser session.
+- The bottom of the panel shows how many columns and content items were checked. If any request fails, the panel says the scan did not finish and shows no results.
+- **Check a column in the course before you delete it.** Deleting a column also deletes its grades.
+- Bookmarks saved before December 23, 2026 read only the first 200 content items and could report good columns as orphaned. Replace them with the current version.
 - Results are fetched live from the Blackboard REST API — no data is stored or transmitted externally.
 
 ---

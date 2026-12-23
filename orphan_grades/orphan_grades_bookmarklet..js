@@ -46,18 +46,34 @@
     'resource/x-bb-blti-link'  : 'LTI',
   }[h] || h || 'Unknown');
 
-  // Paginated fetch — handles both non-public and public API pagination
-  async function getAll(url) {
-    let r = [], o = 0;
-    while (true) {
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  const nameKey = s => String(s ?? '').trim().toLowerCase();
+
+  // Read every page of a list. Only the non-public API returns paging.count, so it can't be relied
+  // on to detect the end. Any failure throws: a partial content list would make good columns look
+  // orphaned.
+  async function getAll(url, what) {
+    const size = 200;
+    const byId = new Map();
+    for (let offset = 0; ; offset += size) {
       const sep = url.includes('?') ? '&' : '?';
-      const d   = await fetch(`${url}${sep}limit=200&offset=${o}`).then(x => x.json());
-      r = r.concat(d.results || []);
-      if (!d.paging?.nextPage || r.length >= (d.paging.count || 0)) break;
-      o += 200;
+      const r = await fetch(`${url}${sep}limit=${size}&offset=${offset}`, { credentials: 'same-origin' });
+      if (!r.ok) throw new Error(`could not read the ${what} (HTTP ${r.status})`);
+      const d = await r.json();
+      if (!Array.isArray(d.results)) throw new Error(`could not read the ${what} (unexpected reply)`);
+      const before = byId.size;
+      d.results.forEach(x => byId.set(x.id, x));
+      if (!d.paging?.nextPage || byId.size === before) return [...byId.values()];
     }
-    return r;
   }
+
+  // A leading apostrophe stops a spreadsheet from running a name that starts like a formula
+  const csvCell = v => {
+    let s = String(v ?? '');
+    if (/^[=+\-@\t\r]/.test(s) && !/^[+-]?\d*\.?\d+$/.test(s)) s = `'${s}`;
+    return `"${s.replace(/"/g, '""')}"`;
+  };
 
   // ── Panel UI ─────────────────────────────────────────────────────────────
 
@@ -87,10 +103,10 @@
     return `
       <div style="padding:7px 9px;margin-bottom:4px;border-left:3px solid ${color};background:#fafafa;border-radius:0 4px 4px 0">
         <div style="display:flex;justify-content:space-between;align-items:baseline;gap:6px">
-          <div style="font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1" title="${c.columnName}">${c.columnName}</div>
-          <div style="font-size:11px;color:#fff;background:${color};padding:1px 6px;border-radius:3px;flex-shrink:0;white-space:nowrap">${type}</div>
+          <div style="font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1" title="${esc(c.columnName)}">${esc(c.columnName || '(no name)')}</div>
+          <div style="font-size:11px;color:#fff;background:${color};padding:1px 6px;border-radius:3px;flex-shrink:0;white-space:nowrap">${esc(type)}</div>
         </div>
-        <div style="font-size:11px;color:#888;margin-top:2px">${meta}</div>
+        <div style="font-size:11px;color:#888;margin-top:2px">${esc(meta)}</div>
       </div>`;
   }
 
@@ -104,7 +120,7 @@
       </div>`;
   }
 
-  function render(ov, oh, ex) {
+  function render(ov, oh, ex, checked) {
     const panel = mkPanel();
     panel.innerHTML = `
       <div style="background:#1a1a2e;color:#fff;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;flex-shrink:0">
@@ -127,7 +143,8 @@
         </div>
       </div>
       <div id="bb-panel-body" style="overflow-y:auto;flex:1;padding:10px 14px"></div>
-      <div style="padding:8px 14px;border-top:1px solid #ddd;flex-shrink:0;text-align:right">
+      <div style="padding:8px 14px;border-top:1px solid #ddd;flex-shrink:0;display:flex;justify-content:space-between;align-items:center;gap:8px">
+        <span id="bb-orphan-checked" style="font-size:11px;color:#666">${esc(checked)}</span>
         <button id="bb-csv-btn" style="font-size:12px;padding:4px 12px;cursor:pointer;border:1px solid #ccc;border-radius:4px;background:#fff">Export CSV</button>
       </div>`;
 
@@ -145,11 +162,13 @@
       add('orphaned_visible', ov);
       add('orphaned_hidden',  oh);
       add('external_linked',  ex);
-      const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+      // The byte order mark makes Excel read the file as UTF-8
+      const csv = String.fromCharCode(0xFEFF) + rows.map(r => r.map(csvCell).join(',')).join('\r\n');
       const a = document.createElement('a');
-      a.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(csv);
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
       a.download = 'bb_orphan_scan.csv';
       a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     };
   }
 
@@ -163,15 +182,15 @@
     </div>`;
 
   Promise.all([
-    getAll(`${base}/gradebook/columns`),
-    getAll(`${pubBase}/contents?recursive=true&fields=id,title,parentId,hasGradebookColumns,contentHandler.id,contentHandler.assessmentId,contentHandler.gradeColumnId`),
+    getAll(`${base}/gradebook/columns`, 'gradebook columns'),
+    getAll(`${pubBase}/contents?recursive=true&fields=id,title,parentId,hasGradebookColumns,contentHandler.id,contentHandler.assessmentId,contentHandler.gradeColumnId`, 'course content'),
   ]).then(([cols, contents]) => {
 
     const byId     = {};
     const titleMap = {};
     contents.forEach(c => {
       byId[c.id] = c;
-      if (c.title) titleMap[c.title.trim().toLowerCase()] = c;
+      if (nameKey(c.title)) titleMap[nameKey(c.title)] = c;
     });
 
     const coveredColIds = new Set(
@@ -186,7 +205,7 @@
       // Already linked correctly via content tree
       if (coveredColIds.has(col.id)) return;
 
-      const nameMatch = titleMap[col.columnName.trim().toLowerCase()];
+      const nameMatch = titleMap[nameKey(col.columnName)];
 
       if (!col.contentId) {
         // No content ID at all — check for name match before calling it orphaned
@@ -210,12 +229,12 @@
       }
     });
 
-    render(ov, oh, ex);
+    render(ov, oh, ex, `Checked ${cols.length} columns against ${contents.length} content items`);
 
   }).catch(e => {
+    console.error('Orphaned Grades: scan failed', e);
     const s = document.getElementById('bb-scan-status');
-    if (s) s.textContent = 'Error: ' + e.message;
-    else console.error(e);
+    if (s) s.textContent = `The scan did not finish, so there are no results: ${e.message}.`;
   });
 
 })();

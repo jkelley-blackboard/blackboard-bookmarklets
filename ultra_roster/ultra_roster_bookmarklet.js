@@ -27,6 +27,32 @@
     return `${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}-${p(d.getHours())}:${p(d.getMinutes())}`;
   }
 
+  async function getJson(path, what) {
+    const r = await fetch(location.origin + path, { credentials: 'same-origin' });
+    if (!r.ok) throw new Error(`could not read the ${what} (HTTP ${r.status})`);
+    return r.json();
+  }
+
+  // Read every page of a list. The API returns 100 rows unless asked for more, 200 at most here.
+  async function getAll(path, what, keyOf) {
+    const size = 200;
+    const rows = new Map();
+    for (let offset = 0; ; offset += size) {
+      const d = await getJson(`${path}${path.includes('?') ? '&' : '?'}limit=${size}&offset=${offset}`, what);
+      if (!Array.isArray(d.results)) throw new Error(`could not read the ${what} (unexpected reply)`);
+      const before = rows.size;
+      d.results.forEach(x => rows.set(keyOf(x), x));
+      if (!d.paging?.nextPage || rows.size === before) return [...rows.values()];
+    }
+  }
+
+  // A leading apostrophe stops a spreadsheet from running a value that starts like a formula
+  function csvCell(v) {
+    let s = String(v ?? '');
+    if (/^[=+\-@\t\r]/.test(s) && !/^[+-]?\d*\.?\d+$/.test(s)) s = `'${s}`;
+    return `"${s.replace(/"/g, '""')}"`;
+  }
+
   // ── Page Guard ────────────────────────────────────────────────────────────
   const courseMatch = location.pathname.match(/courses\/(_\d+_\d+)/);
   if (!courseMatch) {
@@ -38,26 +64,22 @@
   try {
 
     // ── Fetch Data ────────────────────────────────────────────────────────
-    const [courseResp, rolesResp, usersResp] = await Promise.all([
-      fetch(`${location.origin}/learn/api/public/v1/courses/${courseId}?fields=id,courseId,name`),
-      fetch(`${location.origin}/learn/api/public/v1/courseRoles?fields=roleId,nameForCourses`),
-      fetch(`${location.origin}/learn/api/public/v1/courses/${courseId}/users?expand=user`),
+    const [courseJson, roles, members] = await Promise.all([
+      getJson(`/learn/api/public/v1/courses/${courseId}?fields=id,courseId,name`, 'course'),
+      getAll('/learn/api/public/v1/courseRoles?fields=roleId,nameForCourses', 'course roles', r => r.roleId),
+      getAll(`/learn/api/public/v1/courses/${courseId}/users?expand=user`, 'enrollments', m => m.userId),
     ]);
-
-    const courseJson = await courseResp.json();
-    const rolesJson  = await rolesResp.json();
-    const usersJson  = await usersResp.json();
 
     const courseTitle = `${courseJson.courseId} - ${courseJson.name}`;
 
     const roleMap = {};
-    rolesJson.results.forEach(r => { roleMap[r.roleId] = r.nameForCourses || r.roleId; });
+    roles.forEach(r => { roleMap[r.roleId] = r.nameForCourses || r.roleId; });
 
     // ── Build Table Rows ──────────────────────────────────────────────────
     const rosterRows = [];
     const csvRows = [['Name', 'Username', 'Email', 'Student ID', 'Other Name', 'Pronouns', 'Pronunciation', 'Role', 'Availability', 'Enrollment Date', 'Last Login', 'Last Accessed']];
 
-    usersJson.results.forEach(item => {
+    members.forEach(item => {
       const u = item.user || {};
 
       let otherName = u.name?.other || '';
@@ -173,7 +195,7 @@
       <div id="bbRosterHeader">
         <div id="bbRosterHeaderTitle">
           <h2>📋 ${esc(courseTitle)}</h2>
-          <p>${usersJson.results.length} enrolled users</p>
+          <p>${members.length} enrolled users</p>
         </div>
         <div id="bbRosterHeaderBtns">
           <button id="bbRosterPrint">🖨 Print</button>
@@ -228,7 +250,7 @@
 
     document.getElementById('bbRosterCsv').onclick = () => {
       const csv = csvRows
-        .map(row => row.map(v => `"${String(v).replace(/"/g, '""')}"`).join(','))
+        .map(row => row.map(csvCell).join(','))
         .join('\r\n');
       const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
