@@ -1,89 +1,118 @@
-# Blackboard LMS Test Extractor (Bookmarklet)
+# Test Extractor
 
-Extracts **question-level results** and **question analysis** for Blackboard LMS tests by calling internal and public REST APIs:
+Lists the tests in a Blackboard LMS Ultra course and downloads two files for each one you select: the question-level results as a CSV file, and Blackboard's question analysis as a JSON file. It is useful for reviewing how questions performed, or for taking test data into a spreadsheet or another tool without exporting each test by hand.
 
-```
-GET  /learn/api/v1/courses/{courseId}/gradebook/columns
-GET  /learn/api/v1/courses/{courseId}/contents/{contentId}
-POST /learn/api/v1/courses/{courseId}/questionAnalysis/assessments/{assessmentId}
-GET  /learn/api/v1/courses/{courseId}/gradebook/columns/{columnId}/results/export
-```
+> **These files contain student data.** The results include student names, usernames, answers and scores. Store and share them according to your institution's policy.
 
-This repository provides:
+---
 
-- A **one-line bookmarklet** you can save in your browser to extract and download test data.
-- An **expanded JavaScript file** you can read, adapt, or run in the browser console.
+## Features
+
+- Finds every test in the course gradebook and leaves out assignments and manual columns
+- Extracts one test, several or all of them in one run, with a **Stop** button
+- **Results (CSV):** one row per student and question, with the answer, scores and grading status
+- **Analysis (JSON):** difficulty, discrimination and other statistics for the test and each question
+- Still gives you the results when Blackboard can't produce the question analysis
+- Adds the column ID to the file name when two tests would otherwise share one
+- Protects spreadsheets from answers that look like formulas
+
+---
+
+## Installation
+
+1. Open the live docs page: https://jkelley-blackboard.github.io/blackboard-bookmarklets
+2. Find **Bb Test Extractor** under **Extractors**.
+3. Drag it to your bookmarks bar (or copy the code into a new bookmark's URL field).
 
 ---
 
 ## Usage
 
-1. Log into your Blackboard LMS instance and navigate to any course.
-2. Click the bookmarklet.
-3. A **panel** appears in the top-right corner listing all tests found in the course gradebook.
-4. **Select** one or more tests using the checkboxes.
-5. Click **▶ Extract Selected**.
-6. Each test is processed sequentially. When complete, **↓ CSV** and **↓ JSON** download buttons appear per test.
-7. If multiple tests were extracted, a **↓ Download All** button appears to download all files at once.
+1. Sign in to Blackboard LMS with an account that can view the course's gradebook.
+2. Open the Ultra course.
+3. Click the bookmarklet. The panel lists the course's tests.
+4. Select the tests you want and click **Extract selected**.
+5. When a test is ready, click **Results (CSV)** or **Analysis (JSON)** under its name, or click **Download all**.
 
----
-
-## Output Files
-
-### `{CourseName}_{TestName}_results.csv`
-
-A direct pass-through of Blackboard's question-level results export, with two columns prepended:
+### Results file (CSV)
 
 | Column | Description |
 |---|---|
-| `course_id` | Human-readable course name |
-| `test_name` | Human-readable test name |
-| `Username` | Student username |
-| `Last Name` | Student last name |
-| `First Name` | Student first name |
-| `Full Name` | Student full name |
+| `course_id` | Course ID, as shown in Blackboard |
+| `course_name` | Course name |
+| `test_name` | Test name |
+| `Username`, `Last Name`, `First Name`, `Full Name` | The student |
 | `Question ID` | Question number within the test |
 | `Question` | Question text |
-| `Answer` | Student's answer |
+| `Answer` | The student's answer |
 | `Possible Points` | Points available for the question |
-| `Auto Score` | Auto-graded score |
+| `Auto Score` | Automatically graded score |
 | `Manual Score` | Manually assigned score |
-| `Grading Status` | e.g. `Posted`, `NeedsGrading` |
+| `Grading Status` | For example `Posted` or `Needs Grading` |
 
-Rows with no `Question ID` are "Additional Content" blocks — these are preserved as-is from the BB export.
+Everything after the first three columns comes straight from Blackboard's own export. Rows without a `Question ID` are "Additional Content" blocks in the test.
 
-### `{CourseName}_{TestName}_analysis.json`
+### Analysis file (JSON)
 
-Question analysis data from Blackboard's analytics engine, including:
+- **Course and test:** `course_id` and `course_name` (the same values as in the results file), `course_pk` (Blackboard's internal course ID, such as `_123_1`) and `test_name`
+- **Summary:** submissions, average score, average duration, and how many questions fall into each difficulty and discrimination band
+- **Questions:** type, average score, difficulty, discrimination, standard deviation, standard error and quartile distributions
 
-- **Summary stats:** submissions, average score, average duration, difficulty and discrimination distributions
-- **Per-question stats:** question type, average score, difficulty, discrimination index, standard deviation, quartile distributions
+A statistic of `null` means Blackboard couldn't calculate it, for example because every student gave the same answer.
+
+### Related Blackboard help
+
+The bookmarklet collects the same information you can get in Blackboard one test at a time:
+
+- [Download Grades from Gradebook](https://help.anthology.com/blackboard/instructor/en/grading/work-offline-with-grade-data/download-grades-from-gradebook.html): see "Download results for a single item" for the results file.
+- [Question Analysis](https://help.anthology.com/blackboard/instructor/en/assessments/questions/question-analysis.html): how to run a report and what the statistics mean.
+
+### Notes & Troubleshooting
+
+- **"No attempts to export":** no student has started the test.
+- **"No question analysis":** Blackboard usually needs at least one finished attempt. The results file is still available.
+- **"It took longer than a minute":** large tests can take a while. Wait a few minutes and extract the test again.
+- **Unfinished attempts are included** in the results file.
+- **An apostrophe before an answer:** an answer that starts with `=`, `+`, `-` or `@` gets a leading `'`, so a spreadsheet doesn't run it as a formula. Plain numbers are left alone.
+- **Only one file downloads:** your browser may ask for permission to download several files. Allow it for your Blackboard site.
+- **"Could not read the gradebook":** your account needs access to the course's gradebook.
+- **No tests found:** the bookmarklet lists tests that have a gradebook column. It works in Ultra courses only.
 
 ---
 
-## How Tests Are Identified
+## File Structure
 
-The bookmarklet uses the internal v1 gradebook columns endpoint (not the public endpoint, which returns a stripped schema). Tests are distinguished from Assignments using the `assessmentSubtype` field:
-
-- **Tests:** `scoreProviderHandle === "resource/x-bb-assessment"` and `assessmentSubtype` is absent
-- **Assignments:** same handle but `assessmentSubtype === "Assignment"`
-
-Manual columns and other item types are excluded by the absence of `scoreProviderHandle`.
-
----
-
-## Auth
-
-Relies on existing session cookies (`credentials: 'include'`). No API token or OAuth setup required — just run the bookmarklet while logged into Blackboard.
-
-The XSRF token required for the analysis POST is retrieved automatically from `/webapps/login/` at extract time.
+```
+bb_test_extractor/
+├── bb_test_extractor_bookmarklet.js          # Readable annotated source
+├── bb_test_extractor_bookmarklet.min.bk.js   # Minified bookmarklet
+└── README.md                                 # This file
+```
 
 ---
 
-## Known Limitations & Notes
+## Development / Implementation Notes
 
-- **No submissions:** If a test has no student attempts, the analysis POST returns `400` and the CSV will be empty. This is expected — the bookmarklet will show `✗ 400` for that test.
-- **Demo/SaaS instances:** Tested against `demo.blackboard.com` running Blackboard Ultra SaaS. The internal v1 endpoint schema may differ on self-hosted or older instances.
-- **Sequential processing:** Tests are extracted one at a time to avoid hammering the server. Within each test, the analysis poll and results export run concurrently.
-- **Analysis timeout:** The question analysis engine has a 60-second timeout (40 polls × 1.5s). Large tests with many attempts may occasionally time out and need to be re-run.
-- **UTF-16LE encoding:** The results export endpoint returns `text/csv;charset=UTF-16LE`. This is handled automatically by the bookmarklet using `TextDecoder`.
+- **Non-public endpoints.** The tool relies on `/learn/api/v1/` endpoints that could change in a future release:
+  - `GET /courses/{id}/gradebook/columns` lists the columns, 200 at a time
+  - `GET /courses/{id}/contents/{contentId}` gives the assessment ID
+  - `GET /courses/{id}/gradebook/columns/{columnId}/results/export` returns the results
+  - `POST`, then `GET`, `/courses/{id}/questionAnalysis/assessments/{assessmentId}` runs and reads the analysis
+- **Finding tests:** tests and assignments share the handle `resource/x-bb-assessment`. Only assignments have an `assessmentSubtype`. The public gradebook endpoint leaves both fields out.
+- **The one POST** asks Blackboard to run its question analysis, as opening the analysis in the course does. It changes no grades or attempts. It needs the session's XSRF token; see section 7 of [SHARED_FUNCTIONS.md](../SHARED_FUNCTIONS.md).
+- **Export format:** tab-delimited UTF-16 with quoted fields. The parser keeps tabs, line breaks and doubled quotes inside an answer. The CSV is written as UTF-8 with a byte order mark, so Excel reads accented characters correctly.
+- **Statistics of -99** are Blackboard's marker for "cannot be calculated" and are written as `null`.
+- Uses the shared `esc()`, `getUltraTheme()`, `ensurePanel()`, `addBtn()`, `getXsrfToken()` and `apiWrite()` helpers from [SHARED_FUNCTIONS.md](../SHARED_FUNCTIONS.md).
+
+---
+
+## Security & Disclaimer
+
+> This bookmarklet is **experimental** and provided **as-is**, without warranty or official support.
+> Use at your own risk. It is intended for **Blackboard LMS** (SaaS/Ultra) environments and may not
+> be compatible with older or heavily customized Blackboard installations.
+>
+> If you plan to share this tool with other administrators or instructors, consider reviewing your
+> institution's policy for deploying custom scripts and tools.
+
+---

@@ -1,522 +1,464 @@
-function bbExtractorPayload(){
+/**
+ * Test Extractor
+ *
+ * Description: Lists the tests in a Blackboard LMS Ultra course and, for the ones you select,
+ *   downloads the question-level results as a CSV file and Blackboard's question analysis as a
+ *   JSON file. The results are still offered when the question analysis isn't available. The
+ *   files contain student names, answers and scores.
+ * Usage: Open any page inside an Ultra course (URL contains /ultra/courses/_123_1), activate the
+ *   bookmarklet, select tests and click Extract selected.
+ * APIs/Pages (non-public endpoints, which could change in a future release):
+ *             GET  /learn/api/v1/courses/{id}
+ *             GET  /learn/api/v1/courses/{id}/gradebook/columns
+ *             GET  /learn/api/v1/courses/{id}/contents/{contentId} (assessment ID)
+ *             GET  /learn/api/v1/courses/{id}/gradebook/columns/{columnId}/results/export
+ *             GET  /learn/api/v1/utilities/xsrfToken (required for the POST)
+ *             POST /learn/api/v1/courses/{id}/questionAnalysis/assessments/{assessmentId} (runs the
+ *                  analysis; changes no grades or attempts), then GET until it is complete
+ * Author: Jeff Kelley / Blackboard Solutions Engineering
+ */
+(async function () {
+  'use strict';
 
-  // ── Guard: clicking the bookmarklet again closes the panel ──────────────
-  var PANEL_ID="__bbx__";
-  var ex=document.getElementById(PANEL_ID);
-  if(ex){ex.remove();return;}
+  // ── Helpers ───────────────────────────────────────────────────────────────
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-  var origin=location.origin;
+  // Ultra publishes its MUI theme as --palette-* custom properties on the top page's :root.
+  // Read the resolved values from there and fall back to Ultra's default theme when a token
+  // is missing.
+  const getUltraTheme = doc => {
+    let cs = null;
+    try { cs = window.top.getComputedStyle(window.top.document.documentElement); } catch (e) { /* cross-origin top */ }
+    cs = cs || doc.defaultView.getComputedStyle(doc.documentElement);
+    const tok = (name, fallback) => {
+      const v = cs.getPropertyValue(`--${name}`).trim();
+      return v && !/[;{}<>]/.test(v) ? v : fallback;
+    };
+    return {
+      text: tok('palette-text-primary', '#262626'),
+      muted: tok('palette-text-secondary', '#666666'),
+      bg: tok('palette-background-default', '#ffffff'),
+      paper: tok('palette-background-paper', '#f8f8f8'),
+      divider: tok('palette-divider', 'rgba(0,0,0,.12)'),
+      primary: tok('palette-primary-main', '#262626'),
+      primaryHover: tok('palette-primary-light', '#404040'),
+      onPrimary: tok('palette-primary-contrastText', '#ffffff'),
+      link: tok('palette-link-active', '#2073a1'),
+      linkHover: tok('palette-link-hover', '#004270'),
+      focus: tok('palette-focus-main', '#006dc7'),
+      success: tok('palette-success-main', '#007d2c'),
+      warning: tok('palette-warning-dark', 'rgb(142,125,0)'),
+      error: tok('palette-error-main', '#c23e37'),
+      shadow: tok('shadows-8', '0 5px 5px -3px rgba(0,0,0,.2),0 8px 10px 1px rgba(0,0,0,.14),0 3px 14px 2px rgba(0,0,0,.12)')
+    };
+  };
 
-  // ── courseId is the Blackboard internal PK1 ID, e.g. _11931_1 ───────────
-  // Extracted from the Ultra URL pattern: /ultra/courses/{courseId}/...
-  function getCourseId(){
-    var m=location.pathname.match(/\/ultra\/courses\/([^\/]+)/);
-    return m?m[1]:null;
-  }
-
-  // ── XSRF token — only needed for the analysis trigger POST ───────────────
-  // BB embeds the token in /webapps/login/ page HTML as: xsrf: "uuid..."
-  // It is not available as a cookie or in the current page scripts.
-  // getXsrf() returns a Promise so we can fetch it when needed.
-  function getXsrf(){
-    // Try cookies first (some BB instances do use a cookie)
-    var names=["BBXSRF","X-Blackboard-XSRF","bb_xsrf"];
-    for(var i=0;i<names.length;i++){
-      var m=document.cookie.match(new RegExp("(?:^|;\\s*)"+names[i]+"=([^;]+)"));
-      if(m)return Promise.resolve(decodeURIComponent(m[1]));
+  const ensurePanel = (doc, options = {}) => {
+    const panelId = options.id || 'cmpPanel';
+    let panel = doc.getElementById(panelId);
+    if (panel) {
+      const top = panel.querySelector('#pageContextTop');
+      const summary = panel.querySelector('#summary');
+      if (top) top.innerHTML = '';
+      if (summary) summary.textContent = '';
+      return panel;
     }
-    var any=document.cookie.match(/(?:^|;\s*)[^=]*(?:xsrf|csrf)[^=]*=([^;]+)/i);
-    if(any)return Promise.resolve(decodeURIComponent(any[1]));
-    // Try inline scripts on current page
-    var scripts=document.querySelectorAll("script:not([src])");
-    for(var i=0;i<scripts.length;i++){
-      var m=scripts[i].textContent.match(/xsrf\s*:\s*"([a-zA-Z0-9\-]+)"/);
-      if(m)return Promise.resolve(m[1]);
+    panel = doc.createElement('div');
+    panel.id = panelId;
+    // Theme tokens become --bbp-* properties on the panel, so tool markup can use var(--bbp-muted) etc.
+    const vars = Object.entries(getUltraTheme(doc)).map(([k, v]) => `--bbp-${k}:${v}`).join(';');
+    panel.style.cssText = `${vars};position:fixed;top:20px;left:20px;z-index:2147483647;background:var(--bbp-bg);color:var(--bbp-text);border:1px solid var(--bbp-divider);border-radius:8px;padding:16px;min-width:380px;max-width:min(960px,94vw);max-height:72vh;overflow:auto;box-shadow:var(--bbp-shadow);font:14px/1.43 'Open Sans',sans-serif;text-align:left`;
+    const title = options.title || 'Bookmarklet Panel';
+    panel.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:8px"><span style="font-weight:600;font-size:16px">${esc(title)}</span><button id="${panelId}-close" class="cmp-close" aria-label="Close">✕</button></div><div id="pageContextTop" style="border:1px solid var(--bbp-divider);background:var(--bbp-paper);padding:8px 12px;border-radius:4px;margin:8px 0;max-height:120px;overflow:auto;font-size:13px"></div><div id="buttonRowPrimary" style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0"></div><div id="summary" style="margin-top:8px;font-weight:600"></div>`;
+    const p = `#${panelId}`;
+    const style = doc.createElement('style');
+    style.textContent = [
+      `${p},${p} *{box-sizing:border-box}`,
+      `${p} button{font:inherit}`,
+      `${p} button.cmp-btn{margin:0;padding:6px 12px;font-weight:600;line-height:1.43;border-radius:4px;border:1px solid var(--bbp-primary);background:var(--bbp-primary);color:var(--bbp-onPrimary);cursor:pointer}`,
+      `${p} button.cmp-btn:hover:not(:disabled){background:var(--bbp-primaryHover)}`,
+      `${p} button.cmp-btn-outline{background:transparent;color:var(--bbp-primary)}`,
+      `${p} button.cmp-btn-outline:hover:not(:disabled){background:var(--bbp-paper)}`,
+      `${p} button.cmp-btn-sm{padding:2px 8px;font-size:12px}`,
+      `${p} button:disabled{opacity:.5;cursor:default}`,
+      `${p} :focus-visible{outline:2px solid var(--bbp-focus);outline-offset:2px}`,
+      `${p} .cmp-close{background:none;border:0;border-radius:4px;padding:4px 8px;font-size:16px;line-height:1;color:var(--bbp-muted);cursor:pointer}`,
+      `${p} .cmp-close:hover{background:var(--bbp-paper);color:var(--bbp-text)}`,
+      `${p} .cmp-card{border:1px solid var(--bbp-divider);background:var(--bbp-bg);border-radius:4px;padding:8px 12px;margin:8px 0}`,
+      `${p} .cmp-muted{color:var(--bbp-muted);font-size:12px}`,
+      `${p} .cmp-mono{font-family:ui-monospace,Consolas,monospace;font-size:11px}`,
+      // Ultra hides native checkboxes and radios (opacity 0)
+      `${p} input[type=checkbox],${p} input[type=radio]{opacity:1;position:static;width:16px;height:16px;margin:0 4px 0 0;vertical-align:middle}`,
+      `${p} label{font:inherit;color:inherit;margin:0;display:inline}`
+    ].join('');
+    panel.appendChild(style);
+    doc.body.appendChild(panel);
+    panel.querySelector(`#${panelId}-close`).onclick = () => panel.remove();
+    panel.style.left = (doc.defaultView.innerWidth - panel.offsetWidth) / 2 + 'px';
+    return panel;
+  };
+
+  const addBtn = (doc, wrap, label, fn, id) => {
+    const btn = doc.createElement('button');
+    btn.textContent = label;
+    if (id) btn.id = id;
+    btn.className = 'cmp-btn';
+    btn.onclick = fn;
+    wrap.appendChild(btn);
+    return btn;
+  };
+
+  const getXsrfToken = async () => {
+    const r = await fetch(`${location.origin}/learn/api/v1/utilities/xsrfToken`, { credentials: 'same-origin' });
+    if (!r.ok) throw httpError(r.status);
+    const { xsrfToken } = await r.json();
+    if (!xsrfToken) throw new Error('No XSRF token returned');
+    return xsrfToken;
+  };
+
+  const apiWrite = async (method, path, token, body) => {
+    const headers = { 'X-Blackboard-XSRF': token };
+    if (body) headers['Content-Type'] = 'application/json';
+    const r = await fetch(location.origin + path, { method, credentials: 'same-origin', headers, body: body ? JSON.stringify(body) : undefined });
+    let data = null;
+    try { data = await r.json(); } catch (e) { /* no response body */ }
+    return { ok: r.ok, status: r.status, data };
+  };
+
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+  function httpError(status) {
+    const text = { 401: 'your session has ended, sign in again', 403: 'your account does not have access' }[status] || `HTTP ${status}`;
+    return Object.assign(new Error(text), { status });
+  }
+
+  // ── Page guard ────────────────────────────────────────────────────────────
+  const courseMatch = location.pathname.match(/\/ultra\/courses\/(_\d+_\d+)/);
+  if (!courseMatch) {
+    alert('⚠ Please open a Blackboard LMS Ultra course first (the URL should contain /ultra/courses/_123_1).');
+    return;
+  }
+  const coursePk = courseMatch[1];
+  const api = `/learn/api/v1/courses/${coursePk}`;
+
+  async function getJson(path) {
+    const r = await fetch(location.origin + path, { credentials: 'same-origin' });
+    if (!r.ok) throw httpError(r.status);
+    return r.json();
+  }
+
+  // ── File formats ──────────────────────────────────────────────────────────
+  // Read a delimited file character by character, so tabs, line breaks and doubled quotes inside
+  // a quoted answer stay part of that answer. Returns an array of rows, header first.
+  function parseDelimited(text, delimiter) {
+    const out = [];
+    let row = [];
+    let field = '';
+    let quoted = false;
+    const endField = () => { row.push(field); field = ''; };
+    const endRow = () => { endField(); if (row.length > 1 || row[0]) out.push(row); row = []; };
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (quoted) {
+        if (c !== '"') field += c;
+        else if (text[i + 1] === '"') { field += '"'; i++; }
+        else quoted = false;
+      } else if (c === '"' && !field) quoted = true;
+      else if (c === delimiter) endField();
+      else if (c === '\n') endRow();
+      else if (c !== '\r') field += c;
     }
-    // Fetch from login page — reliable source on this BB instance
-    return fetch(origin+"/webapps/login/",{credentials:"include"})
-      .then(function(r){return r.text();})
-      .then(function(html){
-        var m=html.match(/xsrf\s*:\s*"([a-zA-Z0-9\-]+)"/);
-        return m?m[1]:null;
-      });
+    if (field || row.length) endRow();
+    return out;
   }
 
-  // ── Thin fetch wrapper ────────────────────────────────────────────────────
-  // credentials:"include" sends the BbRouter session cookie automatically.
-  // XSRF header is only attached when withXsrf=true (POST requests only).
-  // Returns parsed JSON for JSON responses, raw text for everything else.
-  function api(path,opts,withXsrf){
-    opts=opts||{};
-    var headers={"Accept":"application/json"};
-    if(opts&&opts.method==="POST")headers["Content-Type"]="application/json";
-    if(opts.headers){for(var k in opts.headers)headers[k]=opts.headers[k];}
-    function doFetch(){
-      return fetch(origin+path,Object.assign({},opts,{credentials:"include",headers:headers}))
-        .then(function(res){
-          if(!res.ok)throw new Error(res.status+" "+path.split("?")[0].slice(-40));
-          var ct=res.headers.get("content-type")||"";
-          if(ct.includes("json"))return res.json();
-          if(ct.toLowerCase().includes("utf-16")){
-            return res.arrayBuffer().then(function(buf){
-              return new TextDecoder("utf-16le").decode(buf);
-            });
-          }
-          return res.text();
-        });
-    }
-    if(withXsrf){
-      return getXsrf().then(function(xsrf){
-        if(xsrf)headers["x-blackboard-xsrf"]=xsrf;
-        return doFetch();
-      });
-    }
-    return doFetch();
+  // Answers are student input. A leading apostrophe stops a spreadsheet from running one that
+  // starts like a formula; plain numbers such as -1 are left alone.
+  const csvCell = v => {
+    let s = String(v ?? '');
+    if (/^[=+\-@\t\r]/.test(s) && !/^[+-]?\d*\.?\d+$/.test(s)) s = `'${s}`;
+    return /[",\n\r\t]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  // The byte order mark makes Excel read the file as UTF-8
+  const toCsv = rows => String.fromCharCode(0xFEFF) + rows.map(r => r.map(csvCell).join(',')).join('\r\n');
+
+  const safeName = s => String(s).replace(/[^\p{L}\p{N}_-]+/gu, '_').slice(0, 40).replace(/^_+|_+$/g, '') || 'untitled';
+
+  function download(name, text, type) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type }));
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   }
 
-  function sleep(ms){return new Promise(function(r){setTimeout(r,ms);});}
+  // ── State ─────────────────────────────────────────────────────────────────
+  let courseId = coursePk;
+  let courseName = coursePk;
+  let tests = [];
+  let busy = false;
+  let stopRequested = false;
 
-  // ── Question analysis poller ──────────────────────────────────────────────
-  // Analysis computation is async server-side. We POST to trigger it, then
-  // GET the same endpoint repeatedly until state transitions from
-  // "InProgress" to "Complete". Observed completion: 2-10s for small tests.
-  // Max wait: 40 polls x 1.5s = 60 seconds before timeout error.
-  function pollAnalysis(courseId,assessmentId,onTick){
-    var i=0;
-    function attempt(){
-      if(i>=40)return Promise.reject(new Error("Analysis timed out"));
-      return sleep(1500).then(function(){
-        return api("/learn/api/v1/courses/"+courseId+"/questionAnalysis/assessments/"+assessmentId);
-      }).then(function(d){
-        var state=d&&d.analysisReportDetails&&d.analysisReportDetails.state;
-        if(state==="Complete")return d;
-        if(state&&state!=="InProgress")throw new Error("Analysis: "+state);
-        onTick(++i);
-        return attempt();
-      });
-    }
-    return attempt();
+  // ── Panel ─────────────────────────────────────────────────────────────────
+  // Start fresh on a second run. Removing the old panel also stops a run still in progress there.
+  document.getElementById('btxPanel')?.remove();
+  const panel = ensurePanel(document, { title: 'Test Extractor', id: 'btxPanel' });
+  panel.style.width = 'min(680px,94vw)';
+  panel.style.left = (window.innerWidth - panel.offsetWidth) / 2 + 'px';
+  const top = panel.querySelector('#pageContextTop');
+  const btnRow = panel.querySelector('#buttonRowPrimary');
+  const summary = panel.querySelector('#summary');
+  summary.setAttribute('role', 'status');
+  top.textContent = coursePk;
+
+  const list = document.createElement('div');
+  summary.after(list);
+  const privacy = document.createElement('div');
+  privacy.className = 'cmp-muted';
+  privacy.style.marginTop = '12px';
+  privacy.textContent = 'The files contain student names, answers and scores. Store and share them according to your institution\'s policy.';
+  list.after(privacy);
+
+  const extractBtn = addBtn(document, btnRow, 'Extract selected (0)', extract, 'btxExtract');
+  const stopBtn = addBtn(document, btnRow, 'Stop', () => { stopRequested = true; stopBtn.disabled = true; }, 'btxStop');
+  const allBtn = addBtn(document, btnRow, 'Download all', downloadAll, 'btxAll');
+  [stopBtn, allBtn].forEach(b => b.classList.add('cmp-btn-outline'));
+
+  const say = (text, color) => {
+    summary.textContent = text;
+    summary.style.color = color ? `var(--bbp-${color})` : '';
+  };
+  const halted = () => stopRequested || !panel.isConnected;
+  const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+  function render() {
+    const n = tests.filter(t => t.checked).length;
+    const files = tests.reduce((sum, t) => sum + (t.csv ? 1 : 0) + (t.json ? 1 : 0), 0);
+    extractBtn.textContent = `Extract selected (${n})`;
+    extractBtn.disabled = busy || !n;
+    extractBtn.hidden = !tests.length;
+    stopBtn.hidden = !busy;
+    allBtn.hidden = files < 2;
+    allBtn.disabled = busy;
+    allBtn.textContent = `Download all (${files} files)`;
+    const off = busy ? ' disabled' : '';
+    list.innerHTML = !tests.length ? '' : `<div style="margin:12px 0 4px"><label><input type="checkbox" data-all="1"${n === tests.length ? ' checked' : ''}${off}>Select all</label></div>`
+      + tests.map((t, i) => `<div class="cmp-card" style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" id="btxT${i}" data-test="${i}"${t.checked ? ' checked' : ''}${off} style="margin-top:2px;flex-shrink:0"><div style="flex:1;min-width:0;word-break:break-word"><label for="btxT${i}"><b>${esc(t.name)}</b></label> <span class="cmp-muted cmp-mono">${esc(t.id)}</span><div class="cmp-muted">${esc(t.meta)}</div>${t.note ? `<div style="font-size:13px;margin-top:4px;color:var(--bbp-${t.color || 'text'})">${esc(t.note)}</div>` : ''}${t.csv || t.json ? `<div style="display:flex;gap:8px;margin-top:6px">${t.csv ? `<button class="cmp-btn cmp-btn-outline cmp-btn-sm" data-get="csv" data-i="${i}">Results (CSV)</button>` : ''}${t.json ? `<button class="cmp-btn cmp-btn-outline cmp-btn-sm" data-get="json" data-i="${i}">Analysis (JSON)</button>` : ''}</div>` : ''}</div></div>`).join('');
   }
 
-  // ── TSV parser ────────────────────────────────────────────────────────────
-  // The results/export endpoint returns a tab-delimited file (follows a 302
-  // redirect to the legacy AssessmentResultsDownload servlet).
-  function parseTsv(text){
-    var lines=text.trim().split(/\r?\n/);
-    if(lines.length<2)return[];
-    var hdrs=lines[0].split("\t").map(function(h){return h.replace(/^"|"$/g,"").trim();});
-    return lines.slice(1).filter(function(l){return l.trim();}).map(function(line){
-      var vals=line.split("\t").map(function(v){return v.replace(/^"|"$/g,"").trim();});
-      var o={};
-      hdrs.forEach(function(h,i){o[h]=vals[i]!=null?vals[i]:"";});
-      return o;
-    });
+  list.onchange = e => {
+    const d = e.target.dataset;
+    if (d.all) tests.forEach(t => { t.checked = e.target.checked; });
+    else if (d.test) tests[d.test].checked = e.target.checked;
+    render();
+    // render() rebuilds the list, so put keyboard focus back on the same checkbox
+    list.querySelector(d.all ? '[data-all]' : `[data-test="${d.test}"]`)?.focus();
+  };
+  list.onclick = e => {
+    const b = e.target.closest('button[data-get]');
+    if (b) save(tests[b.dataset.i], b.dataset.get);
+  };
+
+  function save(t, kind) {
+    if (kind === 'csv') download(`${t.file}_results.csv`, t.csv, 'text/csv;charset=utf-8');
+    else download(`${t.file}_analysis.json`, t.json, 'application/json');
   }
 
-  // ── CSV serialiser ────────────────────────────────────────────────────────
-  // RFC 4180 compliant. \x22 used instead of literal " to keep strings clean.
-  function toCsv(rows){
-    if(!rows.length)return"";
-    function esc(v){
-      if(v==null)return"";
-      var s=String(v).replace(/"/g,"\x22\x22");
-      return /[",\n\r\t]/.test(s)?("\x22"+s+"\x22"):s;
-    }
-    var hdr=Object.keys(rows[0]);
-    return[hdr.map(esc).join(",")].concat(rows.map(function(r){
-      return hdr.map(function(h){return esc(r[h]);}).join(",");
-    })).join("\n");
-  }
-
-  function safeName(s){
-    return String(s).replace(/[^a-zA-Z0-9_\-]/g,"_").replace(/_+/g,"_").slice(0,40);
-  }
-
-  function dl(filename,content,mime){
-    var blob=new Blob([content],{type:mime});
-    var url=URL.createObjectURL(blob);
-    var a=document.createElement("a");
-    a.href=url;a.download=filename;a.click();
-    setTimeout(function(){URL.revokeObjectURL(url);},2000);
-  }
-
-  function mk(tag,cssText,html){
-    var el=document.createElement(tag);
-    if(cssText)el.style.cssText=cssText;
-    if(html)el.innerHTML=html;
-    return el;
-  }
-
-  function css(parts){return parts.join("");}
-
-
-  // ═══════════════════════════════════════════════════════════════════════════
-  // PANEL SHELL
-  // ═══════════════════════════════════════════════════════════════════════════
-  var panel=mk("div",css([
-    "position:fixed;top:14px;right:14px;width:440px;max-height:84vh;",
-    "background:#ffffff;border:1px solid #d1d5db;border-radius:10px;",
-    "font-family:system-ui,sans-serif;font-size:14px;color:#111827;",
-    "z-index:2147483647;box-shadow:0 8px 32px rgba(0,0,0,.18);",
-    "display:flex;flex-direction:column;overflow:hidden;"
-  ]));
-  panel.id=PANEL_ID;
-
-  var hdr=mk("div","display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid #e5e7eb;background:#f9fafb;flex-shrink:0;");
-  var titleRow=mk("div","display:flex;align-items:center;gap:8px;");
-  titleRow.innerHTML="<span style=\"color:#1d4ed8;font-weight:700;font-size:15px\">&#x2B21; bbextractor</span>";
-  var courseTag=mk("span","font-size:11px;color:#6b7280;background:#f3f4f6;border:1px solid #d1d5db;padding:2px 8px;border-radius:4px;");
-  titleRow.appendChild(courseTag);
-  var closeBtn=mk("button","background:none;border:none;color:#9ca3af;cursor:pointer;font-size:20px;line-height:1;padding:2px 6px;","\xd7");
-  closeBtn.onclick=function(){panel.remove();};
-  hdr.appendChild(titleRow);hdr.appendChild(closeBtn);panel.appendChild(hdr);
-
-  var body=mk("div","padding:14px 16px;overflow-y:auto;flex:1;display:flex;flex-direction:column;gap:10px;");
-  panel.appendChild(body);
-
-  var footer=mk("div","padding:12px 16px;border-top:1px solid #e5e7eb;background:#f9fafb;display:none;align-items:center;gap:8px;flex-shrink:0;");
-  panel.appendChild(footer);
-  document.body.appendChild(panel);
-
-  var statusEl=mk("div","font-size:13px;color:#6b7280;flex-shrink:0;");
-  body.appendChild(statusEl);
-  function setStatus(msg,color){statusEl.style.color=color||"#505060";statusEl.textContent=msg;}
-
-
-  // ═══════════════════════════════════════════════════════════════════════════
-  // PHASE 1: SCAN
-  //
-  // Use v1 columns (not v2) — v1 returns assessmentSubtype which v2 dropped.
-  // Tests have no assessmentSubtype; Assignments have assessmentSubtype:"Assignment".
-  // This is the only reliable server-side field that distinguishes the two,
-  // since both share scoreProviderHandle "resource/x-bb-assessment" and both
-  // use contentHandler.id "resource/x-bb-asmt-test-link" on the contents API.
-  //
-  // assessmentId is resolved at extract time via the public contents endpoint:
-  // GET /learn/api/public/v1/courses/{courseId}/contents/{contentId}
-  // -> contentHandler.assessmentId
-  // ═══════════════════════════════════════════════════════════════════════════
-  var courseId=getCourseId();
-  if(!courseId){setStatus("\u26a0 Navigate to a Blackboard course first.","#eab308");return;}
-  courseTag.textContent=courseId;
-  setStatus("Scanning gradebook\u2026");
-
-  var testColumns=[],listEl=null,courseName=null;
-
-  // Internal v1 endpoint (no "public" in path) returns full schema including
-  // scoreProviderHandle and assessmentSubtype — the fields we need to distinguish
-  // Tests from Assignments. The public/v1 endpoint returns a stripped v2-style
-  // schema that omits both fields entirely.
-  Promise.all([
-    api("/learn/api/v1/courses/"+courseId),
-    api("/learn/api/v1/courses/"+courseId+"/gradebook/columns?limit=200&includeHidden=false")
-  ])
-  .then(function(responses){
-    var courseData=responses[0],data=responses[1];
-    // Show human-readable course name in header, keep ID as secondary
-    courseName=courseData&&(courseData.name||courseData.displayName||courseData.courseId)||courseId;
-    if(courseName){
-      courseTag.title=courseId;
-      courseTag.textContent=courseName+" ("+courseId+")";
-    }
-    // Tests: assessment handle + contentId + no assessmentSubtype
-    // Assignments: same handle + contentId + assessmentSubtype === "Assignment"
-    testColumns=(data.results||[]).filter(function(c){
-      return !c.deleted &&
-             c.scoreProviderHandle==="resource/x-bb-assessment" &&
-             c.contentId &&
-             !c.assessmentSubtype;
-    });
-
-    if(!testColumns.length){setStatus("No tests found.","#eab308");return;}
-    setStatus(testColumns.length+" test"+(testColumns.length!==1?"s":"")+" found \u2014 select to extract","#f97316");
-
-
-    // ═══════════════════════════════════════════════════════════════════════
-    // PHASE 2: SELECT
-    // ═══════════════════════════════════════════════════════════════════════
-    var ctrl=mk("div","display:flex;gap:6px;flex-shrink:0;");
-    function mkCtrl(label){
-      var b=mk("button","font-family:inherit;font-size:12px;background:none;border:1px solid #d1d5db;color:#6b7280;padding:4px 10px;border-radius:4px;cursor:pointer;");
-      b.textContent=label;return b;
-    }
-    var selAll=mkCtrl("Select All"),selNone=mkCtrl("None");
-    ctrl.appendChild(selAll);ctrl.appendChild(selNone);body.appendChild(ctrl);
-
-    listEl=mk("div","display:flex;flex-direction:column;gap:4px;");
-    body.appendChild(listEl);
-
-    testColumns.forEach(function(col){
-      var row=mk("div","display:flex;align-items:center;gap:8px;background:#f9fafb;border:1px solid #e5e7eb;border-radius:6px;padding:10px 12px;cursor:pointer;transition:border-color .12s;");
-      row.dataset.colId=col.id;
-
-      var cb=mk("input","width:15px;height:15px;cursor:pointer;accent-color:#1d4ed8;flex-shrink:0;");
-      cb.type="checkbox";cb.dataset.colId=col.id;
-
-      var info=mk("div","flex:1;min-width:0;");
-      var nm=mk("div","font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#111827;");
-      var displayName=col.columnName||col.name||col.id;
-      nm.title=displayName+" ("+col.id+")";
-      nm.textContent=displayName;
-      var idTag=mk("span","font-size:10px;color:#9ca3af;margin-left:6px;font-weight:400;");
-      idTag.textContent="("+col.id+")";
-      nm.appendChild(idTag);
-
-      var meta=mk("div","font-size:12px;color:#6b7280;margin-top:2px;");
-      var pts=col.possible!=null?col.possible+"pts":"\u2014";
-      var due=col.dueDate?new Date(col.dueDate).toLocaleDateString():"no due date";
-      meta.textContent=pts+" \u00b7 due "+due;
-      info.appendChild(nm);info.appendChild(meta);
-
-      // Badge updated live: triggering... → analyzing N → done / error
-      var badge=mk("span","font-size:12px;color:#9ca3af;min-width:72px;text-align:right;flex-shrink:0;");
-      badge.id="__bbx_b_"+col.id+"__";
-
-      row.appendChild(cb);row.appendChild(info);row.appendChild(badge);
-      listEl.appendChild(row);
-
-      function toggle(){
-        row.style.borderColor=cb.checked?"#1d4ed8":"#e5e7eb";
-        row.style.background=cb.checked?"#eff6ff":"#f9fafb";
-        updateBtn();
+  // Browsers drop downloads that start at the same moment, so space them out
+  async function downloadAll() {
+    for (const t of tests) {
+      for (const kind of ['csv', 'json']) {
+        if (t[kind]) { save(t, kind); await sleep(300); }
       }
-      row.onclick=function(e){if(e.target!==cb)cb.checked=!cb.checked;toggle();};
-      cb.onchange=toggle;
-    });
-
-    selAll.onclick=function(){
-      listEl.querySelectorAll("input").forEach(function(c){
-        c.checked=true;
-        c.closest("div[data-col-id]").style.borderColor="#1d4ed8";
-        c.closest("div[data-col-id]").style.background="#eff6ff";
-      });updateBtn();
-    };
-    selNone.onclick=function(){
-      listEl.querySelectorAll("input").forEach(function(c){
-        c.checked=false;
-        c.closest("div[data-col-id]").style.borderColor="#e5e7eb";
-        c.closest("div[data-col-id]").style.background="#f9fafb";
-      });updateBtn();
-    };
-
-    footer.style.display="flex";
-    var extractBtn=mk("button","flex:1;background:#1d4ed8;border:none;color:#ffffff;font-family:inherit;font-size:13px;font-weight:600;padding:9px;border-radius:6px;cursor:pointer;opacity:.4;pointer-events:none;transition:opacity .12s;","\u25b6  Extract Selected");
-    footer.appendChild(extractBtn);
-
-    function updateBtn(){
-      var any=Array.from(listEl.querySelectorAll("input")).some(function(c){return c.checked;});
-      extractBtn.style.opacity=any?"1":".4";
-      extractBtn.style.pointerEvents=any?"auto":"none";
     }
+  }
 
+  // ── Find the tests ────────────────────────────────────────────────────────
+  // The non-public v1 endpoint is used because the public one leaves out scoreProviderHandle and
+  // assessmentSubtype. Tests and assignments share a handle; only assignments have a subtype.
+  async function getColumns() {
+    const size = 200;
+    const byId = new Map();
+    for (let offset = 0; ; offset += size) {
+      const page = (await getJson(`${api}/gradebook/columns?limit=${size}&offset=${offset}&includeHidden=false`)).results || [];
+      const before = byId.size;
+      page.forEach(c => byId.set(c.id, c));
+      // Stop at a short page, or if a page brings nothing new
+      if (page.length < size || byId.size === before) return [...byId.values()];
+    }
+  }
 
-    // ═══════════════════════════════════════════════════════════════════════
-    // PHASE 3: EXTRACT
-    //
-    // For each selected test:
-    //   1. Fetch public contents to get assessmentId (contentHandler.assessmentId)
-    //   2. POST to trigger question analysis (requires XSRF token)
-    //   3. Concurrently: poll analysis until Complete + download results TSV
-    //   4. Assemble and offer CSV + JSON downloads
-    //
-    // Tests are processed sequentially to avoid hammering the server.
-    // Within each test, steps 3+4 run in parallel via Promise.all.
-    // ═══════════════════════════════════════════════════════════════════════
-    extractBtn.onclick=function(){
-      extractBtn.disabled=true;
-      extractBtn.textContent="\u27f3  Running\u2026";
-      selAll.style.display="none";selNone.style.display="none";
-      listEl.querySelectorAll("input").forEach(function(c){c.disabled=true;});
-
-      var selected=testColumns.filter(function(col){
-        var c=listEl.querySelector("input[data-col-id=\""+col.id+"\"]");
-        return c&&c.checked;
+  async function loadTests() {
+    const [course, columns] = await Promise.all([getJson(api), getColumns()]);
+    courseId = course.courseId || coursePk;
+    courseName = course.name || course.displayName || courseId;
+    top.innerHTML = `<b>${esc(courseName)}</b> <span class="cmp-muted cmp-mono">${esc(coursePk)}</span>`;
+    const found = columns
+      .filter(c => !c.deleted && c.scoreProviderHandle === 'resource/x-bb-assessment' && c.contentId && !c.assessmentSubtype)
+      .map(c => {
+        const name = c.columnName || c.name || c.id;
+        return {
+          id: c.id,
+          contentId: c.contentId,
+          name,
+          meta: `${c.possible != null ? plural(c.possible, 'point') : 'No points'}, ${c.dueDate ? `due ${new Date(c.dueDate).toLocaleDateString()}` : 'no due date'}`,
+          file: `${safeName(courseName)}_${safeName(name)}`,
+          checked: false, note: '', color: '', csv: '', json: ''
+        };
       });
+    // Tests that would share a file name get their column ID added
+    const count = {};
+    found.forEach(t => { const k = t.file.toLowerCase(); count[k] = (count[k] || 0) + 1; });
+    found.forEach(t => { if (count[t.file.toLowerCase()] > 1) t.file += t.id; });
+    tests = found;
+  }
 
-      setStatus("Extracting "+selected.length+" test"+(selected.length!==1?"s":"")+"\u2026","#7dd3fc");
-      var done=0;
-      var allStudentRows=[];
-      var allAnalysisResults=[];
-      var chain=Promise.resolve();
-
-      selected.forEach(function(col){
-        chain=chain.then(function(){
-          var colId=col.id;
-          var testName=col.columnName||col.name||colId;
-
-          function setBadge(t,c){
-            var el=document.getElementById("__bbx_b_"+colId+"__");
-            if(el){el.textContent=t;el.style.color=c||"#505060";}
-          }
-
-          setBadge("resolving\u2026","#7dd3fc");
-
-          // Step 1: Resolve assessmentId via public contents endpoint.
-          // contentHandler.assessmentId is the internal PK1 used by the
-          // analysis endpoints.
-          return api("/learn/api/v1/courses/"+courseId+"/contents/"+col.contentId)
-          .then(function(content){
-            // assessmentId at contentDetail path (public v1 contents response structure)
-            var assessmentId=content&&
-              content.contentDetail&&
-              content.contentDetail["resource/x-bb-asmt-test-link"]&&
-              content.contentDetail["resource/x-bb-asmt-test-link"].test&&
-              content.contentDetail["resource/x-bb-asmt-test-link"].test.assessment&&
-              content.contentDetail["resource/x-bb-asmt-test-link"].test.assessment.id;
-            if(!assessmentId)throw new Error("assessmentId not found");
-
-            // Step 2: Trigger analysis — POST requires XSRF token
-            setBadge("triggering\u2026","#7dd3fc");
-            return api(
-              "/learn/api/v1/courses/"+courseId+"/questionAnalysis/assessments/"+assessmentId,
-              {method:"POST",body:"{}"},
-              true
-            )
-            .then(function(){
-              setBadge("analyzing\u2026","#eab308");
-
-              // Steps 3 & 4: analysis poll + results export run concurrently.
-              // The export does not depend on analysis completion.
-              return Promise.all([
-                pollAnalysis(courseId,assessmentId,function(n){setBadge("analyzing\u2026 "+n,"#eab308");}),
-                api("/learn/api/v1/courses/"+courseId+"/gradebook/columns/"+colId+"/results/export?delimiter=TAB&resultFormat=QUESTION_AND_USER&attempts=ALL")
-              ]);
-            })
-            .then(function(results){
-              var analysis=results[0],resultText=results[1];
-
-              // Pass TSV rows through as-is, prepending course_id and test_name.
-              // No filtering or column remapping — preserves full fidelity with
-              // the manual BB export including Additional Content rows.
-              var studentRows=[];
-              if(typeof resultText==="string"&&resultText.indexOf("\t")>=0){
-                parseTsv(resultText).forEach(function(r){
-                  var row={course_id:courseName||courseId,test_name:testName};
-                  Object.keys(r).forEach(function(k){row[k]=r[k];});
-                  studentRows.push(row);
-                });
-              }
-
-              // Build analysis JSON.
-              // discrimination = -99 is BB sentinel for "cannot be calculated"
-              // (e.g. all students answered identically).
-              var summary=(analysis&&analysis.summaryStatsDetails)||{};
-              var report=(analysis&&analysis.analysisReportDetails)||{};
-              var analysisJson={
-                course_id:courseId,
-                test_name:testName,
-                assessment_id:assessmentId,
-                analysis_id:report.analysisId||"",
-                extracted_at:new Date().toISOString(),
-                summary:{
-                  submitted:summary.submitted,
-                  possible_attempts:summary.possibleAttempts,
-                  possible_points:summary.possiblePoints,
-                  unique_questions:summary.uniqueQuestionCount,
-                  avg_score:summary.avgScore,
-                  avg_duration_secs:summary.avgDurationSecs,
-                  attempt_setting:summary.attempt,
-                  difficulty:{
-                    high:summary.difficultyHigh,
-                    medium:summary.difficultyMedium,
-                    low:summary.difficultyLow
-                  },
-                  discrimination:{
-                    good:summary.discriminationGood,
-                    fair:summary.discriminationFair,
-                    poor:summary.discriminationPoor
-                  }
-                },
-                questions:((analysis&&analysis.questionDetailsList)||[]).map(function(q){
-                  var qs=q.questionStatsDetails||{};
-                  return{
-                    question_id:q.questionId,
-                    question_title:qs.questionTitle||qs.questionDesc||"",
-                    question_type:qs.questionType,
-                    submissions:qs.submissions,
-                    avg_score:qs.avgScore,
-                    difficulty:qs.difficulty,
-                    discrimination:qs.discrimination,
-                    std_dev:qs.stdDev,
-                    std_err:qs.stdErr,
-                    not_answered:qs.notAnswered,
-                    from_random_block:qs.fromRandomBlock,
-                    from_question_set:qs.fromQuestionSet,
-                    question_modified:qs.questionModified,
-                    not_all_graded:qs.notAllGraded,
-                    quartile_distributions:q.patternOneList||[]
-                  };
-                })
-              };
-
-
-              // ═══════════════════════════════════════════════════════════
-              // PHASE 4: DOWNLOAD BUTTONS
-              // Inserted under the test row immediately on completion.
-              // ═══════════════════════════════════════════════════════════
-              allStudentRows=allStudentRows.concat(studentRows);
-              allAnalysisResults.push(analysisJson);
-              setBadge("\u2713 done","#22d3a5");
-              done++;
-              setStatus(done+"/"+selected.length+" complete","#22d3a5");
-
-              var row=listEl.querySelector("div[data-col-id=\""+colId+"\"]");
-              if(row){
-                var dlRow=mk("div","display:flex;gap:6px;padding:6px 12px 10px 38px;align-items:center;");
-                function mkDlBtn(label,bg,border,color){
-                  var b=mk("button","font-family:inherit;font-size:12px;font-weight:600;background:"+bg+";border:1px solid "+border+";color:"+color+";padding:5px 12px;border-radius:5px;cursor:pointer;");
-                  b.textContent=label;return b;
-                }
-                var csvBtn=mkDlBtn("\u2193 CSV","#ecfdf5","#059669","#065f46");
-                csvBtn.onclick=function(){
-                  dl(safeName(courseName||courseId)+"_"+safeName(testName)+"_results.csv",toCsv(studentRows),"text/csv;charset=utf-8;");
-                };
-                var jsonBtn=mkDlBtn("\u2193 JSON","#eef2ff","#6366f1","#3730a3");
-                jsonBtn.onclick=function(){
-                  dl(safeName(courseName||courseId)+"_"+safeName(testName)+"_analysis.json",JSON.stringify(analysisJson,null,2),"application/json");
-                };
-                var note=mk("span","font-size:12px;color:#9ca3af;margin-left:6px;");
-                note.textContent=studentRows.length+" rows \u00b7 "+analysisJson.questions.length+"q";
-                dlRow.appendChild(csvBtn);dlRow.appendChild(jsonBtn);dlRow.appendChild(note);
-                row.parentNode.insertBefore(dlRow,row.nextSibling);
-              }
-            });
-          })
-          .catch(function(err){
-            setBadge("\u2717 "+err.message.slice(0,26),"#f43f5e");
-          });
-        });
-      });
-
-      chain.then(function(){
-        extractBtn.textContent=done===selected.length?"\u2713 Done":done+"/"+selected.length+" done";
-        if(done!==selected.length)setStatus(done+"/"+selected.length+" succeeded","#eab308");
-        if(selected.length>1&&allStudentRows.length>0){
-          var dlAll=mk("div","display:flex;gap:6px;padding:10px 14px 4px;border-top:1px solid #e5e7eb;flex-shrink:0;align-items:center;");
-          var lbl=mk("span","font-size:12px;color:#6b7280;margin-right:4px;");
-          lbl.textContent="Download All:";
-          function mkDlBtn2(label,bg,border,color){
-            var b=mk("button","font-family:inherit;font-size:12px;font-weight:600;background:"+bg+";border:1px solid "+border+";color:"+color+";padding:5px 12px;border-radius:5px;cursor:pointer;");
-            b.textContent=label;return b;
-          }
-          var dlAllBtn=mkDlBtn2("\u2193 Download All","#f0f9ff","#0ea5e9","#0369a1");
-          dlAllBtn.onclick=function(){
-            var delay=0;
-            allAnalysisResults.forEach(function(a){
-              var rows=allStudentRows.filter(function(r){return r.test_name===a.test_name;});
-              setTimeout(function(){dl(safeName(courseName||courseId)+"_"+safeName(a.test_name)+"_results.csv",toCsv(rows),"text/csv;charset=utf-8;");},delay);
-              delay+=300;
-              setTimeout(function(){dl(safeName(courseName||courseId)+"_"+safeName(a.test_name)+"_analysis.json",JSON.stringify(a,null,2),"application/json");},delay);
-              delay+=300;
-            });
-          };
-          var note=mk("span","font-size:12px;color:#9ca3af;margin-left:4px;");
-          note.textContent=allAnalysisResults.length+" tests";
-          dlAll.appendChild(lbl);dlAll.appendChild(dlAllBtn);dlAll.appendChild(note);
-          panel.insertBefore(dlAll,footer);
-        }
-      });
+  // ── Results export ────────────────────────────────────────────────────────
+  // The export is a tab-delimited UTF-16 file. Every row is passed through, including the
+  // "Additional Content" rows, with the course and test name added in front.
+  async function getResults(t) {
+    const r = await fetch(`${location.origin}${api}/gradebook/columns/${t.id}/results/export?delimiter=TAB&resultFormat=QUESTION_AND_USER&attempts=ALL`, { credentials: 'same-origin' });
+    if (!r.ok) throw httpError(r.status);
+    const encoding = /utf-16/i.test(r.headers.get('content-type') || '') ? 'utf-16le' : 'utf-8';
+    const text = new TextDecoder(encoding).decode(await r.arrayBuffer());
+    const [header, ...rows] = parseDelimited(text, '\t');
+    if (!header || header.length < 2) throw new Error('the export was not in the expected format');
+    return {
+      count: rows.length,
+      csv: toCsv([['course_id', 'course_name', 'test_name', ...header], ...rows.map(row => [courseId, courseName, t.name, ...row])])
     };
-  })
-  .catch(function(e){setStatus("Error: "+e.message,"#f43f5e");});
-}
+  }
+
+  // ── Question analysis ─────────────────────────────────────────────────────
+  // Blackboard computes this in the background: start it, then check until it is complete
+  // (usually 2 to 10 seconds; gives up after 40 checks, about a minute).
+  async function getAnalysis(t) {
+    const content = await getJson(`${api}/contents/${t.contentId}`);
+    const assessmentId = content.contentDetail?.['resource/x-bb-asmt-test-link']?.test?.assessment?.id;
+    if (!assessmentId) throw new Error('the assessment ID was not found');
+    const path = `${api}/questionAnalysis/assessments/${assessmentId}`;
+    const started = await apiWrite('POST', path, await getXsrfToken(), {});
+    if (started.status === 400) throw new Error('Blackboard could not run it, usually because no attempt is finished');
+    if (!started.ok) throw httpError(started.status);
+    for (let i = 0; i < 40; i++) {
+      await sleep(1500);
+      if (halted()) throw new Error('stopped');
+      const d = await getJson(path);
+      const state = d.analysisReportDetails?.state;
+      if (state === 'Complete') return formatAnalysis(t, assessmentId, d);
+      if (state && state !== 'InProgress') throw new Error(`Blackboard reported "${state}"`);
+    }
+    throw new Error('it took longer than a minute, try again later');
+  }
+
+  // Blackboard uses -99 for "cannot be calculated" (for example, when everyone gave the same
+  // answer). Write null instead, so it can't be averaged in as a real value.
+  const stat = v => (Number(v) === -99 ? null : v);
+
+  function formatAnalysis(t, assessmentId, d) {
+    const s = d.summaryStatsDetails || {};
+    const questions = (d.questionDetailsList || []).map(q => {
+      const qs = q.questionStatsDetails || {};
+      return {
+        question_id: q.questionId,
+        question_title: qs.questionTitle || qs.questionDesc || '',
+        question_type: qs.questionType,
+        submissions: qs.submissions,
+        avg_score: qs.avgScore,
+        difficulty: stat(qs.difficulty),
+        discrimination: stat(qs.discrimination),
+        std_dev: stat(qs.stdDev),
+        std_err: stat(qs.stdErr),
+        not_answered: qs.notAnswered,
+        from_random_block: qs.fromRandomBlock,
+        from_question_set: qs.fromQuestionSet,
+        question_modified: qs.questionModified,
+        not_all_graded: qs.notAllGraded,
+        quartile_distributions: q.patternOneList || []
+      };
+    });
+    return {
+      count: questions.length,
+      json: JSON.stringify({
+        course_id: courseId,
+        course_pk: coursePk,
+        course_name: courseName,
+        test_name: t.name,
+        assessment_id: assessmentId,
+        analysis_id: d.analysisReportDetails?.analysisId || '',
+        extracted_at: new Date().toISOString(),
+        summary: {
+          submitted: s.submitted,
+          possible_attempts: s.possibleAttempts,
+          possible_points: s.possiblePoints,
+          unique_questions: s.uniqueQuestionCount,
+          avg_score: s.avgScore,
+          avg_duration_secs: s.avgDurationSecs,
+          attempt_setting: s.attempt,
+          difficulty: { high: s.difficultyHigh, medium: s.difficultyMedium, low: s.difficultyLow },
+          discrimination: { good: s.discriminationGood, fair: s.discriminationFair, poor: s.discriminationPoor }
+        },
+        questions
+      }, null, 2)
+    };
+  }
+
+  // ── Extract ───────────────────────────────────────────────────────────────
+  // One test at a time. The results and the analysis are fetched together but succeed or fail
+  // separately, so a test without an analysis still gives its results.
+  async function extract() {
+    const selected = tests.filter(t => t.checked);
+    if (busy || !selected.length) return;
+    busy = true;
+    stopRequested = false;
+    stopBtn.disabled = false;
+    selected.forEach(t => { Object.assign(t, { note: 'Waiting', color: 'muted', csv: '', json: '' }); });
+    let tried = 0;
+    let withFiles = 0;
+    let ended = '';
+    for (const t of selected) {
+      if (halted()) { ended = 'Stopped. '; break; }
+      tried++;
+      t.note = 'Extracting…';
+      say(`Extracting ${tried} of ${selected.length}…`);
+      render();
+      const [results, analysis] = await Promise.allSettled([getResults(t), getAnalysis(t)]);
+      const notes = [];
+      if (results.status === 'fulfilled') {
+        if (results.value.count) t.csv = results.value.csv;
+        notes.push(results.value.count ? plural(results.value.count, 'result row') : 'No attempts to export');
+      } else {
+        console.error('Test Extractor: results export failed', t.name, results.reason);
+        notes.push(`Results failed: ${results.reason.message}`);
+      }
+      if (analysis.status === 'fulfilled') {
+        t.json = analysis.value.json;
+        notes.push(`analysis of ${plural(analysis.value.count, 'question')}`);
+      } else if (t.csv || results.status === 'rejected') {
+        console.error('Test Extractor: question analysis failed', t.name, analysis.reason);
+        notes.push(`no question analysis: ${analysis.reason.message}`);
+      }
+      t.note = `${notes.join('; ')}.`;
+      t.color = results.status === 'rejected' ? 'error' : t.csv && t.json ? 'success' : 'text';
+      if (t.csv || t.json) withFiles++;
+      if ([results, analysis].some(x => x.reason?.status === 401)) { ended = 'Your session has ended. Sign in again. '; break; }
+    }
+    if (halted() && !ended) ended = 'Stopped. ';
+    selected.forEach(t => { if (t.note === 'Waiting') Object.assign(t, { note: '', color: '' }); });
+    busy = false;
+    render();
+    say(`${ended}${withFiles} of ${plural(selected.length, 'test')} ready to download.`, ended || !withFiles ? 'error' : 'success');
+  }
+
+  // ── Start ─────────────────────────────────────────────────────────────────
+  render();
+  say('Looking for tests…');
+  try {
+    await loadTests();
+    render();
+    say(tests.length ? `${plural(tests.length, 'test')} found. Select the ones to extract.` : 'No tests found in this course.');
+  } catch (e) {
+    console.error('Test Extractor: could not read the gradebook', e);
+    say(`Could not read the gradebook: ${e.message}.`, 'error');
+  }
+})();

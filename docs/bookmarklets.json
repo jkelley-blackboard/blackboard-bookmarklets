@@ -133,5 +133,12 @@
     "path": "bulk_unenroll/bulk_unenroll_bookmarklet.min.bk.js",
     "category": "Other Tools",
     "lastUpdated": "2026-12-23"
+  },
+  {
+    "label": "Bb Test Extractor",
+    "description": "Downloads question-level results (CSV) and question analysis (JSON) for the tests you select in an Ultra course",
+    "path": "bb_test_extractor/bb_test_extractor_bookmarklet.min.bk.js",
+    "category": "Extractors",
+    "lastUpdated": "2026-12-23"
   }
 ]
