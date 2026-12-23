@@ -124,5 +124,12 @@
     "path": "bulk_delete_helper/bulk_delete_helper_bookmarklet.min.bk.js",
     "category": "Other Tools",
     "lastUpdated": "2026-11-13"
+  },
+  {
+    "label": "Bb Bulk Unenroll",
+    "description": "Finds a user, lists their course enrollments by term, and disables or permanently deletes the ones you select",
+    "path": "bulk_unenroll/bulk_unenroll_bookmarklet.min.bk.js",
+    "category": "Other Tools",
+    "lastUpdated": "2026-12-23"
   }
 ]
