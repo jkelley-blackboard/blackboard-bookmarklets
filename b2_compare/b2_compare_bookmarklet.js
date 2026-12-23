@@ -1,5 +1,6 @@
-javascript:(async function() {
-  const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&', '<': '<', '>': '>' }[c]));
+(async function() {
+  // Uploaded files are untrusted: everything read from one goes through esc() before innerHTML
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const getAdminFrameDocument = () => {
     const f = document.querySelector('iframe[name="bb-base-admin-iframe"]');
     return { frame: f, doc: f?.contentDocument ?? null };
@@ -130,7 +131,8 @@ javascript:(async function() {
         const text = await file.text();
         const uploadedData = JSON.parse(text);
         const srcInfo = uploadedData.source || {};
-        const uploadedTools = uploadedData.tools ?? [];
+        const uploadedTools = uploadedData.tools;
+        if (!Array.isArray(uploadedTools)) throw new Error('it has no list of tools. Choose a file saved with Extract JSON.');
         summary.innerHTML = `
           <div style="font-weight:600;margin-top:8px">UPLOADED FILE</div>
           <div class="cmp-srcline">File: ${esc(file.name)}</div>

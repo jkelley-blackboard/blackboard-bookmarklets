@@ -311,6 +311,13 @@
     };
 
     // ── CSV export ────────────────────────────────────────────────────────────
+    // A leading apostrophe stops a spreadsheet from running a value that starts like a formula
+    const csvCell = v => {
+        let s = String(v || "");
+        if (/^[=+\-@\t\r]/.test(s) && !/^[+-]?\d*\.?\d+$/.test(s)) s = `'${s}`;
+        return `"${s.replace(/"/g, '""')}"`;
+    };
+
     lpd.onclick = () => {
         const rows = filt().map(p => {
             const { n, s } = dl(p.domainId);
@@ -319,7 +326,7 @@
                     p.allowStudents ? "Yes" : "No",
                     p.allowGrading  ? "Yes" : "No",
                     p.url, p.description, editLink(p), p.iconUrl]
-                .map(v => `"${String(v || "").replace(/"/g, '""')}"`)
+                .map(csvCell)
                 .join(",");
         });
         const a = document.createElement("a");

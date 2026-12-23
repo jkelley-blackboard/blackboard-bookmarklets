@@ -107,7 +107,12 @@
     return btn;
   };
 
-  const csvCell = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  // A leading apostrophe stops a spreadsheet from running a title that starts like a formula
+  const csvCell = v => {
+    let s = String(v ?? '');
+    if (/^[=+\-@\t\r]/.test(s) && !/^[+-]?\d*\.?\d+$/.test(s)) s = `'${s}`;
+    return `"${s.replace(/"/g, '""')}"`;
+  };
 
   // ── Page Guard ────────────────────────────────────────────────────────────
   const courseMatch = location.pathname.match(/\/ultra\/courses\/(_\d+_\d+)/);
